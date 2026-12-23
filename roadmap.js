@@ -80,11 +80,11 @@ static int[] topK(int[] nums, int k) {
 ['Trending lists', 'Most viewed products or most common errors in a log are top K frequency questions.']);
 P('encode-decode', 'Encode and Decode Strings', 'n', 'n', 'encode-and-decode-strings', `
 static String encode(List<String> words) {
-    StringBuilder out = new StringBuilder();
+    StringBuilder text = new StringBuilder();
     for (String w : words) {
-        out.append(w.length()).append('#').append(w);
+        text.append(w.length()).append('#').append(w);
     }
-    return out.toString();
+    return text.toString();
 }
 
 static List<String> decode(String s) {
@@ -279,17 +279,17 @@ static String minWindow(String s, String t) {
     for (int i = 0; i < t.length(); i++) need[t.charAt(i)]++;
     int missing = t.length(), left = 0, start = 0, best = Integer.MAX_VALUE;
     for (int right = 0; right < s.length(); right++) {
-        char in = s.charAt(right);
-        if (need[in] > 0) missing--;
-        need[in]--;
+        char add = s.charAt(right);
+        if (need[add] > 0) missing--;
+        need[add]--;
         while (missing == 0) {
             if (right - left + 1 < best) {
                 best = right - left + 1;
                 start = left;
             }
-            char out = s.charAt(left);
-            need[out]++;
-            if (need[out] > 0) missing++;
+            char drop = s.charAt(left);
+            need[drop]++;
+            if (need[drop] > 0) missing++;
             left++;
         }
     }
@@ -1210,7 +1210,7 @@ static int climb(int n) {
     return one;
 }`, `System.out.println(climb(6));`, 'climb(N);',
 ['To reach step i, you came from i − 1 or i − 2. So ways(i) = ways(i − 1) + ways(i − 2).', 'One addition per step.', 'Only the last two answers matter, so two ints replace the table.', 'State: ways to reach step i. Transition: sum of the two before. Say these two sentences for every DP problem.'],
-['Counting paths', 'The number of ways a request can pass through a chain of retries follows similar sums.'], { vs: 'fib' });
+['Counting paths', 'The number of ways a request can pass through a chain of retries follows similar sums.'], { vs: 'fib-memo' });
 P('min-cost-stairs', 'Min Cost Climbing Stairs', 'n', '1', 'min-cost-climbing-stairs', `
 static int minCost(int[] cost) {
     int one = 0, two = 0;
@@ -1539,7 +1539,7 @@ System.out.println(t.feed(1));`, 'Twitter t = new Twitter(); for (int i = 0; i <
 
 /* Order of the roadmap. */
 const ROAD = [
-  ['Basics', 'array-access two-sum-brute bubble-sort hashmap fast-power prefix-sum merge-sort fib fib-memo'],
+  ['Basics', 'array-access bubble-sort hashmap fast-power prefix-sum merge-sort fib-memo'],
   ['1 Arrays, hashing', 'contains-duplicate valid-anagram two-sum group-anagrams top-k-frequent encode-decode product-except-self valid-sudoku longest-consecutive'],
   ['2 Pointers, window', 'valid-palindrome two-pointers three-sum container-water trapping-rain best-time-stock sliding-window char-replacement permutation-in-string min-window'],
   ['3 Stack, search', 'valid-parentheses min-stack rpn monotonic-stack car-fleet binary-search search-matrix koko find-min-rotated search-rotated time-map'],

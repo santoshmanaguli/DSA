@@ -677,7 +677,7 @@ class VM {
         case 'startsWith': return B(s.startsWith(x.v, y ? y.v : 0)); case 'endsWith': return B(s.endsWith(x.v)); case 'toCharArray': this.tick(s.length); return this.arr([...s].map(c => V('char', c.charCodeAt(0))), { name: 'char', args: [], dims: 0 });
         case 'split': { let p = s.split(x.v.length > 1 || /[\\[.|*+?^$(){}]/.test(x.v) ? new RegExp(x.v) : x.v); while (p.length > 1 && p[p.length - 1] === '') p.pop(); return this.arr(p.map(S), { name: 'String', args: [], dims: 0 }); }
         case 'trim': case 'strip': return S(s.trim()); case 'toLowerCase': return S(s.toLowerCase()); case 'toUpperCase': return S(s.toUpperCase()); case 'compareTo': { const t = x.v, m = Math.min(s.length, t.length); for (let i = 0; i < m; i++) if (s[i] !== t[i]) return I(s.charCodeAt(i) - t.charCodeAt(i)); return I(s.length - t.length); }
-        case 'hashCode': return I(this.hash(r)); case 'toString': return r; case 'replace': return S(s.split(this.str(x)).join(this.str(y))); case 'repeat': return S(s.repeat(x.v)); case 'concat': return S(s + x.v); case 'equalsIgnoreCase': return B(s.toLowerCase() === x.v.toLowerCase());
+        case 'hashCode': return I(this.hash(r)); case 'toString': return r; case 'replace': this.tick(s.length); return S(s.split(this.str(x)).join(this.str(y))); case 'repeat': return S(s.repeat(x.v)); case 'concat': return S(s + x.v); case 'equalsIgnoreCase': return B(s.toLowerCase() === x.v.toLowerCase());
       } return bad();
     }
     if (r.k !== 'ref') return bad(); const o = r.o;
@@ -794,7 +794,7 @@ function withMain(classes, body) {
 const run = (classes, o) => new VM(classes, o).run();
 
 /* Growth classes and a simple best-fit against measured points. */
-const F = { '1': () => 1, 'log n': n => Math.log2(n + 1), 'n': n => n, 'n log n': n => n * Math.log2(n + 1), 'n²': n => n * n, 'n³': n => n ** 3, '2ⁿ': n => 2 ** n, 'n!': n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; } };
+const F = { '1': () => 1, 'log n': n => Math.log2(n + 1), 'n': n => n, 'n log n': n => n * Math.log2(n + 1), 'n²': n => n * n, 'n³': n => n ** 3, '1.6ⁿ': n => 1.618 ** n, '2ⁿ': n => 2 ** n, 'n!': n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; } };
 function fitTo(name, pts) { const f = F[name], xs = pts.map(p => f(p.n)), ys = pts.map(p => p.y), w = ys.map(y => 1 / Math.max(1, y) ** 1.6); const W = w.reduce((a, b) => a + b), mx = xs.reduce((s, x, i) => s + w[i] * x, 0) / W, my = ys.reduce((s, y, i) => s + w[i] * y, 0) / W; let sxy = 0, sxx = 0; xs.forEach((x, i) => { sxy += w[i] * (x - mx) * (ys[i] - my); sxx += w[i] * (x - mx) ** 2; }); const a = sxx ? sxy / sxx : 0, b = my - a * mx; const err = Math.sqrt(xs.reduce((s, x, i) => s + ((a * x + b - ys[i]) / Math.max(1, ys[i])) ** 2, 0) / xs.length); return { name, a, b, err, at: n => a * f(n) + b }; }
 function bestFit(pts) { const lo = Math.min(...pts.map(p => p.y)), hi = Math.max(...pts.map(p => p.y)); if (hi - lo <= Math.max(1, lo * .12)) return fitTo('1', pts); const all = Object.keys(F).filter(n => n !== '1').map(n => fitTo(n, pts)).filter(f => f.a > 0); const m = Math.min(...all.map(f => f.err)); return all.find(f => f.err <= m * 1.15 + .004) || fitTo('1', pts); }
 
