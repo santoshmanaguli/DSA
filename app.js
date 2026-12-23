@@ -86,7 +86,7 @@ async function compile(at) {
   if (!R.steps.length) { paint(); blank(); lab(); return false; }
   paint(); S = 0; $('seek').max = R.steps.length - 1; asking = false; const f = R.steps.findIndex(s => s.kind === 'call' && s.frames.length > 1 && !s.frames[s.frames.length - 1].name.startsWith('new ')); go(at ?? Math.max(0, f)); lab(); return !(R.error && R.error.type === 'unsupported');
 }
-function blank() { S = 0; $('seek').max = 0; $('now').innerHTML = '<p>Nothing to show yet. Fix the message below, then press Run.</p>'; for (const i of ['read', 'stack', 'heap', 'out', 'wires']) $(i).innerHTML = ''; $('pos').textContent = '0 / 0'; for (const i of ['prev', 'first', 'next', 'last', 'over']) $(i).disabled = true; }
+function blank() { S = 0; $('seek').max = 0; $('now').innerHTML = '<p>Nothing to show yet. Fix the message below, then press Run.</p>'; for (const i of ['read', 'stack', 'heap', 'out', 'wires']) { $(i).innerHTML = ''; $(i)._p = null; } $('pos').textContent = '0 / 0'; for (const i of ['prev', 'first', 'next', 'last', 'over']) $(i).disabled = true; }
 function fail(m, line) { $('err').hidden = false; $('err').textContent = (line ? `Line ${line}: ` : '') + m + '.'; if (!editing) showEdit(true); }
 function showEdit(on) {
   editing = on; $('ed').hidden = !on; $('code').hidden = on; $('run').hidden = !on; $('edit').textContent = on ? 'Cancel' : 'Edit'; $('copy').hidden = on; document.body.classList.toggle('editing', on);
@@ -95,7 +95,7 @@ function showEdit(on) {
 /* ---- code panel ---- */
 const KW = /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(\d[\w.]*)\b|\b(static|public|private|final|class|int|long|double|boolean|char|void|new|return|if|else|for|while|do|break|continue|null|true|false|this|switch|case|default|throw|function|const|let|of|in|constructor|bool|string|number|foreach|using|out|var|extends|super|interface|type|enum|import|readonly|yield|async|await|typeof|instanceof|try|catch|finally)\b/g;
 const hl = s => { let o = '', p = 0; s.replace(KW, (m, c, q, n, k, i) => { o += esc(s.slice(p, i)) + `<span class="${c ? 'cm' : q ? 'st' : n ? 'nu' : 'kw'}">${esc(m)}</span>`; p = i + m.length; }); return o + esc(s.slice(p)); };
-function paint() { $('code').innerHTML = rows.map((r, i) => `<div><i>${i + 1}</i><u></u><span>${hl(r.t) || ' '}</span></div>`).join(''); }
+function paint() { drawn = []; $('code').innerHTML = rows.map((r, i) => `<div><i>${i + 1}</i><u></u><span>${hl(r.t) || ' '}</span></div>`).join(''); }
 
 /* ---- memory drawing ---- */
 const val = (v, o) => !v || v.k === 'unset' ? '<span class="nul">empty</span>' : v.k === 'null' ? '<span class="nul">null</span>' : v.k === 'ref' ? `<span class="ref" style="--c:${col(v.id)}" data-r="${v.id}">${o[v.id] ? hex(o[v.id].addr) : 'view'}</span>` : v.k === 'str' ? esc(JSON.stringify(v.s)) : v.k === 'char' ? `'${esc(v.s)}'` : esc(v.s);
@@ -125,11 +125,11 @@ function drawNodes(t, ns, all, st, tch) {
 const isArr = o => o.kind === 'arr' || !!o.js;
 function heapHtml(st) {
   const all = {}, tch = {}; st.heap.forEach(o => all[o.id] = o); for (const t of st.touch) { const k = t.id + ':' + t.i; if (tch[k] !== 'w') tch[k] = t.w ? 'w' : 'r'; if (t.w) tch['w' + t.id] = 1; }
-  const f = st.frames[st.frames.length - 1], names = {}; if (f) for (const v of f.vars) if (v.v.k === 'ref') (names[v.v.id] = names[v.v.id] || []).push(v.n); let html = '';
-  if (f) for (const v of f.vars) if (v.v.k === 'str' && idx[f.m]?.[v.n] && v.v.s.length) html += `<div class="ob" style="--c:#a2a8b0"><header>${esc(v.n)} <span>String, ${v.v.s.length} characters</span></header>${cells({ id: 0, cells: [...v.v.s].map(s => ({ k: 'x', s })) }, all, {}, pointers(v.n, st, v.v.s.length, true))}</div>`;
+  const f = st.frames[st.frames.length - 1], names = {}; if (f) for (const v of f.vars) if (v.v.k === 'ref') (names[v.v.id] = names[v.v.id] || []).push(v.n); const html = [];
+  if (f) for (const v of f.vars) if (v.v.k === 'str' && idx[f.m]?.[v.n] && v.v.s.length) html.push(`<div class="ob" style="--c:#a2a8b0"><header>${esc(v.n)} <span>String, ${v.v.s.length} characters</span></header>${cells({ id: 0, cells: [...v.v.s].map(s => ({ k: 'x', s })) }, all, {}, pointers(v.n, st, v.v.s.length, true))}</div>`);
   const inner = new Set(), nodes = {};
   for (const o of st.heap) { if (o.cells && isArr(o)) { const k = o.cells.filter(c => c.k === 'ref'); if (k.length && k.every(c => all[c.id] && isArr(all[c.id]))) { o.rows = 1; k.forEach(c => inner.add(c.id)); } } if (o.kind === 'obj' && nodeClass(o.title, o)) (nodes[o.title] = nodes[o.title] || []).push(o); }
-  for (const t in nodes) if (nodes[t].length <= 60) html += drawNodes(t, nodes[t], all, st, tch);
+  for (const t in nodes) if (nodes[t].length <= 60) html.push(drawNodes(t, nodes[t], all, st, tch));
   const one = st.heap.filter(isArr).length === 1; let shown = 0;
   for (const o of st.heap) {
     if (inner.has(o.id) && !(names[o.id] && !st.heap.some(p => p.rows && !p.dead && p.cells.some(c => c.id === o.id)))) continue; if (++shown > 40) continue;
@@ -139,39 +139,51 @@ function heapHtml(st) {
     else if (o.ents) { const G = new Map(); o.ents.forEach(e => { const k = o.mt === 'tree' || e.lab == null ? e.ks : e.lab; if (!G.has(k)) G.set(k, []); G.get(k).push(e); }); info += o.mt === 'tree' ? `, ${o.ents.length} sorted` : o.cap ? `, ${o.ents.length} in ${o.cap} ${o.unit || 'buckets'}` : ', no table yet'; b = `<div class="fds">${[...G].slice(0, 40).map(([k, es]) => `<span class="fd ${es.map(e => tch[o.id + ':' + e.ks]).find(Boolean) || ''}">${o.mt === 'tree' ? '' : `<small>${k}:</small> `}${es.map(e => o.isSet ? val(e.k, all) : `${val(e.k, all)} → ${val(e.v, all)}`).join(', then ')}</span>`).join('') || '<span class="nul">empty</span>'}</div>`; }
     else if (o.kind === 'sb') { info += `, length ${o.s.length}`; b = `<div class="fds"><span class="fd">${esc(JSON.stringify(o.s))}</span></div>`; }
     else { const n = o.cells.length; info += o.cap ? `, ${n} of ${o.cap} slots used` : ''; b = cells(o, all, tch, nm ? nm.reduce((p, q) => Object.assign(p, pointers(q, st, n)), {}) : {}, i => o.kind === 'stack' ? (i === n - 1 ? 'top' : i) : o.kind === 'deque' ? (i === 0 ? 'front' : i === n - 1 ? 'back' : '·') : i); if (o.kind === 'pq' && n > 1) { for (let i = 0, w = 1, q = R.model === 'net' ? 4 : 2; i < n && i < 31; i += w, w *= q) b += `<div class="lv">${o.cells.slice(i, i + w).map(c => `<span>${val(c, all)}</span>`).join('')}</div>`; } }
-    html += `<div class="ob${o.dead ? ' dead' : ''}" id="o${o.id}" style="--c:${col(o.id)}"><header>${nm ? esc(nm.join(', ')) + ' ' : ''}<span>${esc(o.title)}</span><span class="ad">${hex(o.addr)}</span><span>${o.dead ? 'garbage, ' : ''}${info}</span></header>${b}</div>`;
+    html.push(`<div class="ob${o.dead ? ' dead' : ''}" id="o${o.id}" style="--c:${col(o.id)}"><header>${nm ? esc(nm.join(', ')) + ' ' : ''}<span>${esc(o.title)}</span><span class="ad">${hex(o.addr)}</span><span>${o.dead ? 'garbage, ' : ''}${info}</span></header>${b}</div>`);
   }
-  if (shown > 40) html += `<p class="nul">… ${shown - 40} more objects</p>`; if (st.collected) html += `<p class="nul">${st.collected} older garbage objects already collected</p>`; return html || '<p class="nul">Empty. Nothing has been created with “new” yet.</p>';
+  if (shown > 40) html.push(`<p class="nul">… ${shown - 40} more objects</p>`); if (st.collected) html.push(`<p class="nul">${st.collected} older garbage objects already collected</p>`); return html.length ? html : ['<p class="nul">Empty. Nothing has been created with “new” yet.</p>'];
 }
 function stackHtml(st) {
   const ln = n => { const i = rows.findIndex(r => r.l.includes(n)); return i < 0 ? '' : `line ${i + 1}`; };
   const all = {}; st.heap.forEach(o => all[o.id] = o); const F = [...st.frames].reverse(), M = 7, w = new Set(st.wrote);
-  return F.slice(0, M).map((f, i) => { const d = F.length - 1 - i; return `<div class="fr${i ? '' : ' cur'}"><header>${esc(f.name)}<span>${ln(f.line)}</span></header>${f.self ? `<div class="v"><span>this</span><span>${val(f.self, all)}</span></div>` : ''}${f.vars.filter(v => !(v.n === 'args' && /^main$/i.test(f.m))).map(v => `<div class="v${w.has(d + ':' + v.n) ? ' new' : ''}"><span>${esc(v.n)} <small>${esc(v.t.replace(/<.*>/, ''))}</small></span><span>${val(v.v, all)}</span></div>`).join('')}${f.ret ? `<div class="v new"><span>returns</span><span>${val(f.ret, all)}</span></div>` : ''}</div>`; }).join('') + (F.length > M ? `<p class="nul">… ${F.length - M} more frames below</p>` : '') + (st.statics.length ? `<div class="fr"><header>static fields<span>shared</span></header>${st.statics.map(v => `<div class="v"><span>${esc(v.n)}</span><span>${val(v.v, all)}</span></div>`).join('')}</div>` : '');
+  return F.slice(0, M).map((f, i) => { const d = F.length - 1 - i; return `<div class="fr${i ? '' : ' cur'}"><header>${esc(f.name)}<span>${ln(f.line)}</span></header>${f.self ? `<div class="v"><span>this</span><span>${val(f.self, all)}</span></div>` : ''}${f.vars.filter(v => !(v.n === 'args' && /^main$/i.test(f.m))).map(v => `<div class="v${w.has(d + ':' + v.n) ? ' new' : ''}"><span>${esc(v.n)} <small>${esc(v.t.replace(/<.*>/, ''))}</small></span><span>${val(v.v, all)}</span></div>`).join('')}${f.ret ? `<div class="v new"><span>returns</span><span>${val(f.ret, all)}</span></div>` : ''}</div>`; }).concat(F.length > M ? `<p class="nul">… ${F.length - M} more frames below</p>` : [], st.statics.length ? `<div class="fr"><header>static fields<span>shared</span></header>${st.statics.map(v => `<div class="v"><span>${esc(v.n)}</span><span>${val(v.v, all)}</span></div>`).join('')}</div>` : []);
 }
+let wireH = '', wireT = 0; const wire = () => { wireT = wireT || requestAnimationFrame(() => { wireT = 0; wires(); }); };
 function wires() {
   const s = $('memin').getBoundingClientRect(); let h = '';
   if (s.width > 480 && innerWidth > 560) document.querySelectorAll('#stack .fr.cur .ref').forEach(r => { const t = $('o' + r.dataset.r); if (!t) return; const a = r.getBoundingClientRect(), b = t.getBoundingClientRect(), x1 = a.right - s.left + 3, y1 = a.top + a.height / 2 - s.top, x2 = b.left - s.left - 2, y2 = b.top + 17 - s.top; h += `<path d="M${x1} ${y1}C${x1 + 22} ${y1} ${x2 - 22} ${y2} ${x2} ${y2}" fill="none" stroke="${col(+r.dataset.r)}" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col(+r.dataset.r)}"/>`; });
-  $('wires').innerHTML = h;
+  if (wireH !== h) $('wires').innerHTML = wireH = h;
 }
 /* ---- stepping ---- */
+let drawn = [];
+const NF = new Intl.NumberFormat('en-IN');
+/* replaces only the cards whose HTML changed */
+function patch(el, list) {
+  const old = el._p, n = list.length; el._p = list; if (!old || el.children.length !== old.length || Math.abs(old.length - n) > 6) { el.innerHTML = list.join(''); return; }
+  for (let i = old.length; i > n; i--) el.lastElementChild.remove();
+  for (let i = 0; i < Math.min(n, old.length); i++) if (old[i] !== list[i]) el.children[i].outerHTML = list[i];
+  if (n > old.length) el.insertAdjacentHTML('beforeend', list.slice(old.length).join(''));
+}
 function go(n) {
   const st = R.steps[S = Math.max(0, Math.min(R.steps.length - 1, n))]; if (!st) return; asking = false;
   const top = Math.max(1, ...Object.values(st.hit)), wait = new Set(st.frames.slice(0, -1).map(f => f.line));
   let at = rows.findIndex(r => r.l.includes(st.line)); if (at < 0) rows.forEach((r, i) => { if (r.l.length && Math.min(...r.l) <= st.line) at = i; });
-  [...$('code').children].forEach((d, i) => { const h = Math.max(0, ...rows[i].l.map(l => st.hit[l] || 0)); d.className = i === at ? 'on' : rows[i].l.some(l => wait.has(l)) ? 'wait' : ''; d.children[1].textContent = h ? '×' + h : ''; d.children[1].style.setProperty('--h', (h ? h / top * 100 : 0) + '%'); });
-  const e = $('code').children[at]; if (e) { const c = $('code'); if (e.offsetTop < c.scrollTop + 30 || e.offsetTop > c.scrollTop + c.clientHeight - 60) c.scrollTop = e.offsetTop - c.clientHeight / 2; }
+  for (let i = 0; i < rows.length; i++) { const l = rows[i].l, o = drawn[i] = drawn[i] || { c: '', h: 0, p: 0 }; let h = 0, w = false; for (const x of l) { if (st.hit[x] > h) h = st.hit[x]; if (wait.has(x)) w = true; } const c = i === at ? 'on' : w ? 'wait' : '', p = h ? Math.round(h / top * 100) : 0; if (o.c === c && o.h === h && o.p === p) continue; const d = $('code').children[i], u = d.children[1]; if (o.c !== c) d.className = c; if (o.h !== h) u.textContent = h ? '×' + h : ''; if (o.p !== p) u.style.setProperty('--h', p + '%'); drawn[i] = { c, h, p }; }
   const seen = new Set(), notes = st.notes.filter(x => !seen.has(x.t) && seen.add(x.t)).slice(-6);
   $('now').innerHTML = (verdict ? `<p><b>${verdict}</b></p>` : '') + `<p><b>Line ${at + 1}.</b> ${notes.length ? esc(notes[0].t) : 'Done. Nothing in memory changed.'}</p>${notes[0]?.m ? `<div class="m">${esc(notes[0].m)}</div>` : ''}` + notes.slice(1).map(x => `<p>${esc(x.t)}</p>${x.m ? `<div class="m">${esc(x.m)}</div>` : ''}`).join(''); verdict = '';
-  $('read').innerHTML = [[st.ops, 'steps of work'], [st.frames.length, st.frames.length === 1 ? 'stack frame' : 'stack frames'], [st.bytes, 'heap bytes in use'], [st.gone + st.collected, 'garbage objects']].map(([a, b]) => `<div><b>${a.toLocaleString('en-IN')}</b>${b}</div>`).join('');
-  $('stack').innerHTML = stackHtml(st); $('heap').innerHTML = heapHtml(st); $('now').scrollTop = 0; see();
+  $('read').innerHTML = [[st.ops, 'steps of work'], [st.frames.length, st.frames.length === 1 ? 'stack frame' : 'stack frames'], [st.bytes, 'heap bytes in use'], [st.gone + st.collected, 'garbage objects']].map(([a, b]) => `<div><b>${NF.format(a)}</b>${b}</div>`).join('');
+  patch($('stack'), stackHtml(st)); patch($('heap'), heapHtml(st));
   const o = R.out.slice(0, st.out).join(''); $('out').innerHTML = '<span>Printed output</span>\n' + (esc(o) || '<span>nothing yet</span>');
-  $('seek').value = S; $('seek').style.setProperty('--p', S / Math.max(1, R.steps.length - 1) * 100 + '%'); $('seek').setAttribute('aria-valuetext', `Step ${S + 1} of ${R.steps.length}`); $('pos').textContent = `${S + 1} / ${R.steps.length}`; $('prev').disabled = $('first').disabled = !S; $('next').disabled = $('last').disabled = $('over').disabled = S === R.steps.length - 1; wires();
+  $('seek').value = S; $('seek').style.setProperty('--p', S / Math.max(1, R.steps.length - 1) * 100 + '%'); $('seek').setAttribute('aria-valuetext', `Step ${S + 1} of ${R.steps.length}`); $('pos').textContent = `${S + 1} / ${R.steps.length}`; $('prev').disabled = $('first').disabled = !S; $('next').disabled = $('last').disabled = $('over').disabled = S === R.steps.length - 1;
+  /* everything is written. Only now read positions, so the browser lays the page out once */
+  const e = $('code').children[at]; if (e) { const c = $('code'); if (e.offsetTop < c.scrollTop + 30 || e.offsetTop > c.scrollTop + c.clientHeight - 60) c.scrollTop = e.offsetTop - c.clientHeight / 2; }
+  $('now').scrollTop = 0; see(); wire();
 }
 /* keep the object that this step touched in view */
 function see() { const m = $('mem'); if (m.scrollHeight <= m.clientHeight + 2) return; const t = m.querySelector('#heap .w, #heap .r')?.closest('.ob'); if (!t) return; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.height > b.height ? a.top - b.top - 8 : a.top < b.top ? a.top - b.top - 12 : a.bottom - b.bottom + 12; }
 function fwd() {
   if (asking) return; const n = R.steps[S + 1]; if (!n) return stop();
-  if ($('quiz').checked && n.kind === 'cond') { asking = true; stop(); const at = rows.findIndex(r => r.l.includes(n.line)); [...$('code').children].forEach((d, i) => d.className = i === at ? 'on' : ''); $('now').innerHTML = `<p><b>Your turn. Line ${at + 1}:</b> will <code>${esc(n.csrc)}</code> be true? Use the values below.</p><div><button data-a="true">True</button><button data-a="false">False</button></div>${score[1] ? `<p>${score[0]} of ${score[1]} correct so far</p>` : ''}`; return; }
+  if ($('quiz').checked && n.kind === 'cond') { asking = true; stop(); const at = rows.findIndex(r => r.l.includes(n.line)); [...$('code').children].forEach((d, i) => { d.className = i === at ? 'on' : ''; if (drawn[i]) drawn[i].c = null; }); $('now').innerHTML = `<p><b>Your turn. Line ${at + 1}:</b> will <code>${esc(n.csrc)}</code> be true? Use the values below.</p><div><button data-a="true">True</button><button data-a="false">False</button></div>${score[1] ? `<p>${score[0]} of ${score[1]} correct so far</p>` : ''}`; return; }
   go(S + 1); if (S === R.steps.length - 1) stop();
 }
 function stop() { clearInterval(timer); timer = 0; $('play').textContent = 'Play'; }
@@ -182,22 +194,32 @@ function over() { if (!R.steps[S]) return; const d = R.steps[S].frames.length; l
 const WIDE = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
 const fit2 = (t, P) => { const f = DSA.fitTo(t, P); if (t !== '2ⁿ') return f; const g = DSA.fitTo('1.6ⁿ', P); return g.err < f.err * .7 ? g : f; };
 /* the same problem, every solution, one input size */
-function bars(id) {
-  if (L.ways.length < 2) return; const n = Math.min(64, ...L.ways.map(w => w.ns[w.ns.length - 1])); const v = L.ways.map(w => { const r = DSA.run(DSA.withMain(DSA.parse(w.src), w.bench), { model: 'java', N: n, maxDepth: 1000 }); return r.ok ? r.opsUsed : 0; }), m = Math.max(...v); if (id !== C) return;
+let W = null, wid = 0, noWorker = false; const waiting = new Map();
+const boot = () => { if (W || noWorker) return; try { W = new Worker('labworker.js'); W.onmessage = e => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); if (f) f.ok(e.data); }; W.onerror = () => { noWorker = true; W = null; const q = [...waiting.values()]; waiting.clear(); q.forEach(f => slow(f.t).then(f.ok)); }; } catch (e) { noWorker = true; } };
+const rest = () => new Promise(r => setTimeout(r, 30));
+/* no worker on this host: measure here, with a pause after each size */
+async function slow(t) { const out = [], t0 = performance.now(), my = job; try { const p = t.cs ? DSA.cs.parse(t.src) : DSA.parse(t.src), c = t.bench ? DSA.withMain(p, t.bench) : p; for (const N of t.sizes) { await rest(); if (my !== job) return { out }; const r = DSA.run(c, { ...t.opt, N }); if (!r.ok) return { out, err: { n: N, type: r.error.type, msg: r.error.msg } }; out.push({ n: N, t: r.opsUsed, s: r.extra }); if (t.own && (r.opsUsed > 1.5e5 || performance.now() - t0 > 900)) break; } } catch (x) { return { out, err: { n: t.sizes[0], type: 'x', msg: x.message } }; } return { out }; }
+const measure = t => { boot(); return noWorker ? slow(t) : new Promise(ok => { const id = ++wid; waiting.set(id, { ok, t }); W.postMessage({ ...t, id }); }); };
+/* a new problem makes the old measurements useless, so stop them */
+const cancel = () => { if (waiting.size && W) { W.terminate(); W = null; waiting.clear(); } };
+async function bars(id) {
+  if (L.ways.length < 2) return; const my = job, n = Math.min(64, ...L.ways.map(w => w.ns[w.ns.length - 1])), v = (await Promise.all(L.ways.map(w => measure({ src: w.src, bench: w.bench, sizes: [n], opt: { model: 'java', maxDepth: 1000 } })))).map(r => r.out[0]?.t || 0), m = Math.max(...v); if (id !== C || my !== job) return;
   $('bars').innerHTML = `<h3>All solutions at n = ${n}, in steps of work</h3>` + L.ways.map((w, i) => `<div class="${i === wi ? 'on' : ''}"><span>${esc(w.name)}</span><i style="width:${Math.max(.6, v[i] / m * 100)}%"></i><span>${v[i].toLocaleString('en-IN')}</span></div>`).join('') + '<p class="soft">Each solution gets an input that is hard for it, so compare the scale, not the exact counts.</p>';
 }
 function lab() {
-  clearTimeout(labT); const id = C, my = job, g = lang(), nat = native; $('charts').innerHTML = ''; $('bars').innerHTML = ''; const own = L === MINE || nat || (store.edits[ekey()] != null && src !== C.src);
+  clearTimeout(labT); cancel(); const id = C, my = job, g = lang(), nat = native; $('charts').innerHTML = ''; $('bars').innerHTML = ''; const own = L === MINE || nat || (store.edits[ekey()] != null && src !== C.src);
   if (own && !/\bN\b/.test(src)) { $('labp').innerHTML = `To measure your own code, use <code>N</code> as the input size where you call it. For example: <code>${{ java: 'int[] a = new int[N];', cs: 'int[] a = new int[N];', js: 'const a = Array.from({ length: N }, (_, i) => i);', ts: 'const a = Array.from({ length: N }, (_, i) => i);' }[g]}</code> Then press Run. The page runs it at many sizes and tells you which growth curve it matches. The last call from the ${g === 'js' || g === 'ts' ? 'top level' : 'main method'} is the one measured.`; return; }
   if (!cls && !(nat && g !== 'cs')) return; $('labp').textContent = 'Running the code at several sizes…';
   labT = setTimeout(async () => {
-    const pts = [], t0 = performance.now(), js = nat && g !== 'cs'; let c2; try { c2 = js ? null : own ? cls : DSA.withMain(cls, C.bench); } catch (e) { return; }
-    for (const n of own ? WIDE : C.ns) { let r; try { r = js ? await DSA.js.measure(src, g === 'ts', n) : DSA.run(c2, { ...OPT[g], N: n, maxDepth: 1000, maxOps: own ? 4e5 : 1.5e6 }); } catch (e) { return; } if (my !== job) return; if (!r.ok) { if (r.error.type !== 'limit' && !pts.length) { $('labp').textContent = `Could not measure at N = ${n}: ${r.error.msg}.`; return; } break; } pts.push({ n, t: r.opsUsed, s: r.extra }); if (own && (r.opsUsed > 1.5e5 || performance.now() - t0 > (js ? 2500 : 700))) break; }
+    let pts = [], bad = null; const t0 = performance.now();
+    if (nat && g !== 'cs') for (const n of WIDE) { let q; try { q = await DSA.js.measure(src, g === 'ts', n); } catch (e) { return; } if (my !== job) return; if (!q.ok) { bad = { n, type: q.error.type, msg: q.error.msg }; break; } pts.push({ n, t: q.opsUsed, s: q.extra }); if (q.opsUsed > 1.5e5 || performance.now() - t0 > 2500) break; }
+    else { const q = await measure({ src, cs: nat, bench: own ? '' : C.bench, sizes: own ? WIDE : C.ns, own, opt: { ...OPT[nat ? 'cs' : cls ? g : 'java'], maxDepth: 1000, maxOps: own ? 4e5 : 1.5e6 } }); if (my !== job) return; pts = q.out; bad = q.err; }
+    if (bad && bad.type !== 'limit' && !pts.length) { $('labp').textContent = `Could not measure at N = ${bad.n}: ${bad.msg}.`; return; }
     if (id !== C) return; if (pts.length < 4) { $('labp').textContent = 'The work grows too fast to measure at four sizes. That is usually O(2ⁿ) or O(n!).'; return; }
     const T = pts.map(p => ({ n: p.n, y: p.t })), M = pts.map(p => ({ n: p.n, y: p.s })), a = own || C.fit ? DSA.bestFit(T) : fit2(C.labT || C.time, T), b = own || C.fit ? DSA.bestFit(M) : DSA.fitTo(C.lab || C.space, M);
     $('labp').textContent = own ? `Your code ran at ${pts.length} sizes. Closest match: time O(${a.name}), extra space O(${b.name}). This is a measurement for this input, not a proof. A different input can be worse.` : `The code just ran at ${pts.length} input sizes, using a hard case. Dots are counted, not theoretical. ${C.fit ? 'The line is the closest curve for this range, so it can differ from the formal limit.' : `The line is the O(${a.name}) curve.`}`;
     $('charts').innerHTML = `<div><h3>Time: steps of work, O(${a.name})</h3><svg id="c1" role="img" aria-label="Steps of work against n"></svg></div><div><h3>Space: extra bytes at the peak, O(${b.name})</h3><svg id="c2" role="img" aria-label="Extra bytes against n"></svg></div>`; chartData = [[T, a, 'c1'], [M, b, 'c2']]; charts(); if (!own) bars(id);
-  }, 60);
+  }, 150);
 }
 let chartData = [];
 function charts() { for (const [p, f, id] of chartData) { const s = $(id); if (!s) continue; const W = s.clientWidth, H = 250, l = 4, r = 34, t = 26, b = 28, mx = p[p.length - 1].n, my = Math.max(...p.map(q => q.y), 1) * 1.05, X = n => l + n / mx * (W - l - r), Y = y => H - b - Math.max(0, y) / my * (H - t - b); let d = ''; for (let i = 0; i <= 80; i++) { const n = p[0].n + (mx - p[0].n) * i / 80; let y = f.at(n); if (f.name === 'n!') { const k = Math.floor(n), u = f.at(k), v = f.at(k + 1); y = u * (Math.max(1e-9, v / Math.max(1, u)) ** (n - k)); } d += (i ? 'L' : 'M') + X(n).toFixed(1) + ' ' + Y(Math.min(y, my)).toFixed(1); } const z = p[p.length - 1], k = p[0], fm = v => v.toLocaleString('en-IN');
@@ -214,7 +236,7 @@ function why() {
 }
 /* ---- events ---- */
 addEventListener('click', e => { const b = e.target.closest('button'), r = e.target.closest('.ref'); if (r) { const t = $('o' + r.dataset.r); if (t) { t.scrollIntoView({ block: 'nearest' }); t.classList.add('hi'); setTimeout(() => t.classList.remove('hi'), 900); } } if (!b) return; if (b.dataset.l) { drawer(false); if (b.closest('#list') && scrollY > 200) scrollTo(0, 0); open(byId(b.dataset.l), 1); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.c || b.dataset.g) nav(b.getAttribute('aria-expanded') === 'true' ? -1 : b.dataset.c || +b.dataset.g); if (b.dataset.m) { store.mode = b.dataset.m; save(); nav(); } if (b.dataset.w) { open(L, 0, +b.dataset.w); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.g2) { const k = b.dataset.g2, was = editing && $('ed').value.trim() === '', at = native || store.edits[ekey(k)] != null ? undefined : S; store.lang = k; save(); langs(); $('err').hidden = true; showEdit(false); compile(at).then(() => { $('reset').hidden = store.edits[ekey(k)] == null; if (was) $('edit').click(); }); } if (b.dataset.a) { const n = R.steps[S + 1], ok = String(n.cond) === b.dataset.a; score[1]++; if (ok) score[0]++; verdict = ok ? 'Correct.' : `Not this time. It is ${n.cond}.`; go(S + 1); $('next').focus({ preventScroll: true }); } });
-$('menu').onclick = () => drawer(true); $('shut').onclick = $('shade').onclick = () => drawer(false); addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); }); $('mem').addEventListener('scroll', () => wires(), { passive: true });
+$('menu').onclick = () => drawer(true); $('shut').onclick = $('shade').onclick = () => drawer(false); addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); }); $('mem').addEventListener('scroll', wire, { passive: true });
 $('find').oninput = () => nav();
 $('solved').onclick = () => { store.done = okId(L) ? store.done.filter(i => i !== L.id) : [...store.done, L.id]; save(); mark(); nav(); };
 $('mine').onclick = () => { drawer(false); open(MINE, 1); showEdit(true); $('ed').select(); };
@@ -230,12 +252,13 @@ $('run').onclick = runEd; $('reset').onclick = () => { delete store.edits[ekey(l
 $('ed').oninput = () => { store.draft = [ekey(lang()), $('ed').value]; save(); };
 $('ed').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runEd(); } };
 $('next').onclick = () => { stop(); fwd(); }; $('prev').onclick = () => { stop(); go(S - 1); }; $('first').onclick = () => { stop(); go(0); }; $('last').onclick = () => { stop(); go(R.steps.length - 1); }; $('play').onclick = play; $('over').onclick = () => { stop(); over(); };
-$('seek').oninput = e => { stop(); go(+e.target.value); }; $('speed').onchange = () => { if (timer) { stop(); play(); } };
+let want = null, frame = 0; const drag = () => { frame = 0; if (want != null) { const w = want; want = null; go(w); frame = requestAnimationFrame(drag); } };
+$('seek').oninput = e => { stop(); want = +e.target.value; if (!frame) drag(); }; $('speed').onchange = () => { if (timer) { stop(); play(); } };
 addEventListener('keydown', e => { if (/TEXTAREA|SELECT|INPUT|BUTTON/.test(e.target.tagName) && !(e.target.tagName === 'BUTTON' && e.key.startsWith('Arrow'))) return; if (e.key === 'ArrowRight') { e.preventDefault(); stop(); fwd(); } if (e.key === 'ArrowLeft') { e.preventDefault(); stop(); go(S - 1); } if (e.key === ' ') { e.preventDefault(); play(); } });
 const hi = on => e => { const r = e.target.closest?.('.ref'); if (r) $('o' + r.dataset.r)?.classList.toggle('hi', on); }; $('stage').addEventListener('mouseover', hi(true)); $('stage').addEventListener('mouseout', hi(false));
-const ro = new ResizeObserver(() => { wires(); charts(); }); ro.observe($('memin'));
+new ResizeObserver(wire).observe($('memin')); let cw = 0; new ResizeObserver(() => { const w = $('charts').clientWidth; if (w !== cw) { cw = w; charts(); } }).observe($('charts'));
 addEventListener('hashchange', () => { const l = byId(location.hash.slice(1)); if (l && l !== L) open(l); });
-if (document.fonts) document.fonts.ready.then(wires);
+if (document.fonts) document.fonts.ready.then(wire);
 langs(); const d0 = store.draft; open(byId(location.hash.slice(1)) || byId(store.last) || byId('contains-duplicate'));
 if (d0 && d0[0] === ekey(lang()) && d0[1].trim() !== rows.map(r => r.t).join('\n').trim()) { showEdit(true); $('ed').value = d0[1]; }
 }
