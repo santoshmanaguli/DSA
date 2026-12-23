@@ -49,7 +49,7 @@ const BP = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7,
 const NOTSUP = { try: 'try / catch', switch: 0, instanceof: 'instanceof', interface: 'interface', enum: 'enum', record: 0 };
 
 class Parser {
-  constructor(src) { this.src = src; this.k = tokenize(src); this.i = 0; }
+  constructor(src, toks) { this.src = src; this.k = toks || tokenize(src); this.i = 0; }
   get c() { return this.k[this.i]; }
   is(v) { const c = this.c; return c.v === v && (c.t === 'op' || c.t === 'id'); }
   at(n) { return this.k[Math.min(this.i + n, this.k.length - 1)]; }
@@ -292,9 +292,23 @@ function dstr(n) { if (Number.isInteger(n) && Math.abs(n) < 1e7) return n.toFixe
 const CMP = new Set(['<', '>', '<=', '>=', '==', '!=']);
 const COLL = { ArrayList: 'list', LinkedList: 'linked', Stack: 'stack', Vector: 'list', ArrayDeque: 'deque', PriorityQueue: 'pq', HashMap: 'map', LinkedHashMap: 'map', TreeMap: 'map', HashSet: 'set', LinkedHashSet: 'set', TreeSet: 'set', StringBuilder: 'sb', StringBuffer: 'sb' };
 
+/* How each runtime lays objects out. The v8 and net numbers were measured in Node 22 and .NET 8 (64-bit). */
+const PRIMES = [3, 7, 11, 17, 23, 29, 37, 47, 59, 71, 89, 107, 131, 163, 197, 239, 293, 353, 431, 521, 631, 761, 919, 1103, 1327, 1597, 1931, 2333, 2801, 3371, 4049, 4861, 5839, 7013, 8419, 10103, 12143, 14591, 17519, 21023, 25229, 30293, 36353, 43627, 52361, 62851];
+const nextPrime = n => PRIMES.find(p => p >= n) || n | 1;
+const NES = { ...ESIZE, char: 2 }, nsize = t => !t || t.dims ? 8 : BOX[t.name] || NES[t.name] ? NES[BOX[t.name] || t.name] || 8 : 8;
+const MODEL = {
+  java: { ref: 4, start: 'The JVM starts main and pushes the first stack frame.' },
+  v8: { ref: 8, start: 'The script starts. Its top-level variables live in the first frame.' },
+  net: { ref: 8, start: 'The .NET runtime starts Main and pushes the first stack frame.' },
+};
+const NAMES = {
+  v8: { ArrayList: 'Array', LinkedList: 'Array', Stack: 'Array', ArrayDeque: 'Array', Vector: 'Array', PriorityQueue: 'Heap', HashMap: 'Map', LinkedHashMap: 'Map', TreeMap: 'Map', HashSet: 'Set', LinkedHashSet: 'Set', TreeSet: 'Set', StringBuilder: 'Array of strings', StringBuffer: 'Array of strings' },
+  net: { ArrayList: 'List', LinkedList: 'LinkedList', ArrayDeque: 'Stack', HashMap: 'Dictionary', LinkedHashMap: 'Dictionary', TreeMap: 'SortedDictionary', LinkedHashSet: 'HashSet', TreeSet: 'SortedSet' }, java: {},
+};
+const v8arr = cap => 32 + (cap ? 16 + 8 * cap : 0), v8cap = n => n + (n >> 1) + 16;
 class VM {
   constructor(classes, o = {}) {
-    this.classes = classes; this.trace = !!o.trace; this.N = o.N ?? 8;
+    this.o = o; this.model = o.model || 'java'; this.M = MODEL[this.model]; this.classes = classes; this.trace = !!o.trace; this.N = o.N ?? 8;
     this.maxSteps = o.maxSteps || 3000; this.maxOps = o.maxOps || 1.5e6; this.maxDepth = o.maxDepth || 400;
     this.stack = []; this.heap = []; this.temps = []; this.steps = []; this.out = []; this.notes = []; this.touch = []; this.wrote = []; this.cmps = [];
     this.next = 0x1000; this.oid = 0; this.ops = 0; this.quiet = 0; this.total = 0; this.peak = 0; this.maxLive = 0; this.maxStackDepth = 0; this.hits = {}; this.opsBase = 0; this.memBase = 0;
@@ -303,6 +317,21 @@ class VM {
   /* memory */
   alloc(o) { o.id = ++this.oid; o.addr = this.next; o.size = this.sizeOf(o); o.ver = 0; this.next += Math.max(16, o.size); this.heap.push(o); this.total += o.size; if (this.heap.length > 60000) throw new Limit('memory'); return R(o); }
   sizeOf(o) {
+    if (this.model === 'v8') switch (o.kind) {
+      case 'arr': return v8arr(o.d.length); case 'obj': return 24 + 8 * o.cls.fields.filter(f => !f.isStatic).length;
+      case 'list': case 'stack': case 'deque': case 'linked': return v8arr(o.cap || 0); case 'pq': return 40 + v8arr(o.cap || 0); case 'sb': return v8arr(o.cap || 0);
+      case 'map': case 'set': { const c = o.m.mcap; return 32 + 16 + 8 * (3 + c / 2 + c * (o.kind === 'map' ? 3 : 2)); }
+    }
+    if (this.model === 'net') {
+      const E = o.ta?.[0], a = n => al8(24 + n);
+      switch (o.kind) {
+        case 'arr': return a(o.d.length * nsize(o.elem)); case 'obj': return Math.max(24, al8(16 + o.cls.fields.filter(f => !f.isStatic).reduce((s, f) => s + nsize(f.type), 0)));
+        case 'list': case 'stack': return 32 + (o.cap ? a(o.cap * nsize(E)) : 0); case 'deque': return (o.isQ ? 40 : 32) + (o.cap ? a(o.cap * nsize(E)) : 0); case 'linked': return 48 + 48 * o.d.length;
+        case 'pq': { const P = o.ta?.[1] || E, w = Math.max(nsize(E), nsize(P)); return 48 + (o.cap ? a(o.cap * Math.ceil((nsize(E) + nsize(P)) / w) * w) : 0); }
+        case 'map': case 'set': { const m = o.m, k = nsize(E), v = o.kind === 'map' ? nsize(o.ta?.[1]) : 0, w = Math.max(4, k, v); if (m.type === 'tree') return 48 + 48 * m.n; const ent = Math.ceil((Math.ceil((8 + k) / Math.max(4, v || 4)) * Math.max(4, v || 4) + v) / w) * w; return (o.kind === 'map' ? 80 : 64) + (m.mcap ? a(4 * m.mcap) + a(ent * m.mcap) : 0); }
+        case 'sb': return 48 + a(2 * Math.max(16, o.s.length));
+      }
+    }
     switch (o.kind) {
       case 'arr': return al8(16 + o.d.length * esize(o.elem));
       case 'obj': return al8(12 + o.cls.fields.filter(f => !f.isStatic).reduce((s, f) => s + esize(f.type), 0));
@@ -322,7 +351,7 @@ class VM {
     if (b > this.peak + Math.max(0, this.peak - this.memBase) * .02) { this.sweep(true); this.peak = Math.max(this.peak, this.total + this.stackBytes()); }
   }
   sweep(drop) {
-    const seen = new Set(), q = []; const add = v => { if (v && v.k === 'ref' && !seen.has(v.o)) { seen.add(v.o); q.push(v.o); } };
+    const seen = new Set(), q = []; const add = v => { if (v && v.k === 'tup') return v.v.forEach(add); if (v && v.k === 'ref' && !seen.has(v.o)) { seen.add(v.o); q.push(v.o); } };
     for (const f of this.stack) { for (const sc of f.scopes) for (const x of sc.values()) add(x.v); if (f.self) add(f.self); if (f.ret) add(f.ret); }
     for (const c in this.statics) for (const n in this.statics[c]) add(this.statics[c][n].v); this.temps.forEach(add);
     while (q.length) { const o = q.pop(); if (o.d) o.d.forEach(add); if (o.f) for (const n in o.f) add(o.f[n]); if (o.m) o.m.each(e => { add(e.k); add(e.v); }); }
@@ -338,9 +367,9 @@ class VM {
     if (o.cache && o.cver === o.ver) return o.cache;
     const r = { id: o.id, addr: o.addr, kind: o.kind, title: o.title, size: o.size };
     if (o.d) { r.cells = o.d.map(x => this.sv(x)); if (o.cap != null) r.cap = o.cap; }
-    if (o.kind === 'arr') r.es = esize(o.elem);
+    if (o.kind === 'arr') r.es = this.model === 'java' ? esize(o.elem) : this.model === 'v8' ? 8 : nsize(o.elem);
     if (o.f) r.fields = o.cls.fields.filter(f => !f.isStatic).map(f => ({ n: f.name, v: this.sv(o.f[f.name]) }));
-    if (o.m) { r.cap = o.m.table ? o.m.cap : 0; r.mt = o.m.type; r.isSet = o.kind === 'set'; r.ents = []; o.m.each((e, b) => r.ents.push({ b, k: this.sv(e.k), v: this.sv(e.v), ks: this.str(e.k) })); }
+    if (o.m) { r.cap = this.model === 'java' ? (o.m.table ? o.m.cap : 0) : o.m.mcap; r.unit = { java: 'buckets', v8: 'entry slots', net: 'entry slots' }[this.model]; r.mt = o.m.type; r.isSet = o.kind === 'set'; r.ents = []; o.m.each((e, b) => r.ents.push({ b, lab: o.m.label(e, b), k: this.sv(e.k), v: this.sv(e.v), ks: this.str(e.k) })); }
     if (o.kind === 'sb') r.s = o.s;
     o.cache = r; o.cver = o.ver; return r;
   }
@@ -357,8 +386,8 @@ class VM {
     for (const o of this.heap) { const s = this.ser(o); if (live.has(o)) { heap.push(s); bytes += o.size; } else { heap.push({ ...s, dead: true }); gone++; } }
     this.maxLive = Math.max(this.maxLive, bytes);
     this.steps.push({ kind, line, heap, bytes, gone, collected: this.collected || 0, ops: this.ops, hit: { ...this.hits }, out: this.out.length,
-      frames: this.stack.map(fr => ({ name: fr.name, m: fr.m, line: fr.line, self: fr.self ? this.sv(fr.self) : null, ret: fr.ret && fr.ret.k !== 'void' ? this.sv(fr.ret) : null, vars: fr.scopes.flatMap(sc => [...sc.values()].map(v => ({ n: v.n, t: typeStr(v.t), v: this.sv(v.v) }))) })),
-      statics: Object.values(this.statics).flatMap(c => Object.values(c).filter(v => v.n !== 'N').map(v => ({ n: v.n, t: typeStr(v.t), v: this.sv(v.v) }))),
+      frames: this.stack.map((fr, fi) => ({ name: fr.name, m: fr.m, line: fr.line, self: fr.self ? this.sv(fr.self) : null, ret: fr.ret && fr.ret.k !== 'void' ? this.sv(fr.ret) : null, vars: fr.scopes.slice(fr.base || 0).flatMap(sc => [...sc.values()].filter(v => v.v?.k !== 'lfn').map(v => ({ n: v.n, t: v.t ? this.tname(v.t) : '', v: this.sv(v.v) }))) })),
+      statics: Object.values(this.statics).flatMap(c => Object.values(c).filter(v => v.n !== 'N').map(v => ({ n: v.n, t: this.tname(v.t), v: this.sv(v.v) }))),
       notes: this.notes, touch: this.touch, wrote: this.wrote, ...x });
     this.notes = []; this.touch = []; this.wrote = []; this.cmps = [];
   }
@@ -371,7 +400,7 @@ class VM {
       this.stack.push(boot); this.quiet++;
       for (const c of Object.values(this.classes)) { this.statics[c.name] = this.statics[c.name] || {}; for (const f of c.fields) if (f.isStatic) { boot.cls = c; this.statics[c.name][f.name] = { n: f.name, t: f.type, v: this.dflt(f.type) }; if (f.init) this.statics[c.name][f.name].v = this.co(this.ev(f.init), f.type); } }
       this.quiet--; this.stack.pop(); this.notes = []; this.ops = 0;
-      let main = null; for (const c of Object.values(this.classes)) main = main || c.methods.find(m => m.name === 'main');
+      let main = null; for (const c of Object.values(this.classes)) main = main || c.methods.find(m => m.name === 'main' || (m.name === 'Main' && c.lang));
       if (!main) throw new Unsupported('There is no main method to start from', 1);
       this.invoke(main, main.params.map(() => NULL), null, main.line);
     } catch (e) {
@@ -382,19 +411,19 @@ class VM {
       else if (e instanceof Unsupported) { res.ok = false; res.error = { type: 'unsupported', msg: e.message, line }; }
       else throw e;
     }
-    Object.assign(res, { steps: this.steps, out: this.out, ops: this.ops, hits: this.hits, opsUsed: this.ops - this.opsBase, extra: Math.max(0, this.peak - this.memBase), maxLive: this.maxLive, depth: this.maxStackDepth });
+    res.model = this.model; Object.assign(res, { steps: this.steps, out: this.out, ops: this.ops, hits: this.hits, opsUsed: this.ops - this.opsBase, extra: Math.max(0, this.peak - this.memBase), maxLive: this.maxLive, depth: this.maxStackDepth });
     return res;
   }
   get fr() { return this.stack[this.stack.length - 1]; }
   invoke(m, args, self, line) {
-    const top = this.stack.length === 1 && this.fr.m === 'main' && !m.ctor && !this.quiet;
+    const top = this.stack.length === 1 && /^[mM]ain$/.test(this.fr.m) && !m.ctor && !this.quiet;
     if (top) { this.sweep(true && !this.trace); this.opsBase = this.ops; if (!this.trace) { this.memBase = this.total + this.stackBytes(); this.peak = this.memBase; } }
     if (this.stack.length >= this.maxDepth) throw new JavaError('StackOverflowError', `The call stack is ${this.stack.length} frames deep and still growing. Check the base case`, line);
     const sc = new Map(); m.params.forEach((p, i) => sc.set(p.name, { n: p.name, t: p.type, v: this.co(args[i], p.type) }));
     const f = { name: m.ctor ? `new ${m.name}` : m.name, m: m.name, cls: this.classes[m.cls], scopes: [sc], self, line: m.line };
     this.stack.push(f); const nt = this.temps.length;
     if (this.stack.length > 1) this.note(m.ctor ? `Constructor call: a new frame is pushed for ${f.name}(${this.argStr(m, sc)}). “this” points at the new object.` : `Call: a new stack frame is pushed for ${m.name}(${this.argStr(m, sc)}).`);
-    else this.note('The JVM starts main and pushes the first stack frame.');
+    else this.note(this.M.start);
     if (m.ctor || this.stack.length > 0) this.snap('call', m.line);
     const r = this.exec(m.body);
     const v = r && r.ret ? r.ret : VOID;
@@ -410,7 +439,7 @@ class VM {
   exec(s) {
     const F = this.fr;
     switch (s.k) {
-      case 'block': { F.scopes.push(new Map()); let r; for (const x of s.body) { r = this.exec(x); if (r) break; } F.scopes.pop(); return r; }
+      case 'block': { F.scopes.push(new Map()); if (s.fns) s.fns.forEach(m => F.scopes[F.scopes.length - 1].set(m.name, { n: m.name, t: null, v: { k: 'lfn', m, scopes: null } })); let r; for (const x of s.body) { r = this.exec(x); if (r) break; } F.scopes.pop(); return r; }
       case 'empty': return;
       case 'decl': F.line = s.line; this.tick(); this.decl(s); this.snap('stmt', s.line); return;
       case 'expr': F.line = s.line; this.tick(); this.ev(s.e); this.snap('stmt', s.line); return;
@@ -470,10 +499,11 @@ class VM {
   }
   wr(n) { if (this.trace && !this.quiet) this.wrote.push(this.stack.length - 1 + ':' + n); }
 
+  addr(o, x) { const es = this.model === 'java' ? esize(o.elem) : this.model === 'v8' ? 8 : nsize(o.elem || o.ta?.[0]), h = { java: 16, v8: 48, net: 24 }[this.model]; return `${hex(o.addr)} + ${{ java: '16 header', v8: '32 array object + 16 header', net: '24 header' }[this.model]} + ${x} × ${es} = ${hex(o.addr + h + x * es)}`; }
   /* expressions */
   find(n) { const sc = this.fr.scopes; for (let i = sc.length - 1; i >= 0; i--) { const v = sc[i].get(n); if (v) return v; } return null; }
   nn(v, line, what) { if (v.k === 'null') throw new JavaError('NullPointerException', `${what || 'This reference'} is null, so there is no object to look inside`, line); return v; }
-  static_(n) { const own = this.statics[this.fr.cls.name]?.[n]; if (own) return own; if (this.statics.Main?.[n]) return this.statics.Main[n]; for (const c in this.statics) if (this.statics[c][n]) return this.statics[c][n]; }
+  static_(n) { const own = this.statics[this.fr.cls?.name]?.[n]; if (own) return own; if (this.statics.Main?.[n]) return this.statics.Main[n]; for (const c in this.statics) if (this.statics[c][n]) return this.statics[c][n]; }
   lval(e) {
     if (e.k === 'name') {
       const v = this.find(e.name); if (v) return { get: () => { if (!v.v) throw new Unsupported(`${e.name} is used before it has a value`, e.line); return v.v; }, set: x => { const o = v.v; v.v = this.co(x, v.t); this.wr(e.name); return o; }, t: v.t, nm: e.name };
@@ -488,13 +518,13 @@ class VM {
     if (e.k === 'index') {
       const a = this.nn(this.ev(e.o), e.line, e.o.src), i = this.ev(e.i); if (a.k !== 'ref' || a.o.kind !== 'arr') throw new Unsupported('Only arrays can use [ ]', e.line);
       const o = a.o, x = i.v; if (x < 0 || x >= o.d.length) throw new JavaError('ArrayIndexOutOfBoundsException', `Index ${x} is outside this array of length ${o.d.length}`, e.line);
-      const es = esize(o.elem), m = `${hex(o.addr)} + 16 header + ${x} × ${es} = ${hex(o.addr + 16 + x * es)}`;
+      const m = this.addr(o, x);
       return { get: () => { this.tch(o, x); const v = o.d[x]; if (v.k !== 'ref' || !o.elem.dims) this.note(`Read ${e.src} → ${this.show(v)}.`, m); return v; }, peek: () => o.d[x], set: v => { const old = o.d[x]; o.d[x] = this.co(v, o.elem); this.tch(o, x, 1); this.mut(o); return old; }, t: o.elem, nm: e.src, m };
     }
     throw new Unsupported('This cannot be assigned', e.line);
   }
   fld(s, n, src) { const o = s.o, t = o.cls.fields.find(f => f.name === n).type; return { get: () => { this.tch(o, n); return o.f[n]; }, set: x => { const old = o.f[n]; o.f[n] = this.co(x, t); this.tch(o, n, 1); this.mut(o); return old; }, t, nm: src || n }; }
-  chg(l, old, v) { if (v.k === 'ref' || v.k === 'null') this.note(`${l.nm} now ${v.k === 'null' ? 'holds null' : `points to ${hex(v.o.addr)}`}. Only a 4-byte reference changed.`, l.m); else this.note(old && old.k === v.k ? `${l.nm}: ${this.show(old)} → ${this.show(v)}.` : `${l.nm} = ${this.show(v)}.`, l.m); }
+  chg(l, old, v) { if (v.k === 'ref' || v.k === 'null') this.note(`${l.nm} now ${v.k === 'null' ? 'holds null' : `points to ${hex(v.o.addr)}`}. Only ${this.model === 'java' ? 'a 4-byte' : 'an 8-byte'} reference changed.`, l.m); else this.note(old && old.k === v.k ? `${l.nm}: ${this.show(old)} → ${this.show(v)}.` : `${l.nm} = ${this.show(v)}.`, l.m); }
   ev(e) {
     switch (e.k) {
       case 'lit': return e.v;
@@ -553,7 +583,10 @@ class VM {
     switch (op) { case '+': case '-': { const r = op === '+' ? x + y : x - y; if (r > 2147483647 || r < -2147483648) this.note(`int overflow: the real answer ${r} does not fit in 32 bits, so it wraps around.`); return I(r); } case '*': { if (Math.abs(x * y) > 2147483647) this.note('int overflow: the product does not fit in 32 bits, so it wraps around.'); return I(Math.imul(x, y)); } case '/': return I(Math.trunc(x / y)); case '%': return I(x % y); case '&': return I(x & y); case '|': return I(x | y); case '^': return I(x ^ y); }
   }
   dflt(t) { if (t.dims) return NULL; switch (t.name) { case 'int': case 'byte': case 'short': return I(0); case 'long': return L(0n); case 'double': case 'float': return D(0); case 'boolean': return B(false); case 'char': return V('char', 0); } return NULL; }
+  /* an empty collection learns its element types from the place it is stored in */
+  adopt(v, t) { const o = v.o; if (this.model === 'java' || !t || !o.d && !o.m || o.kind === 'arr' || o.addr === 0) return v; if (!o.ta?.length && t.args?.length) { o.ta = t.args; if (this.model === 'net') { if (t.name === 'Queue') { o.title = 'Queue'; o.isQ = 1; } o.title = o.title.replace(/<.*/, '') + '<' + t.args.map(a => this.tname(a)).join(', ') + '>'; } this.mut(o); } return v; }
   co(v, t, force) {
+    if (v && v.k === 'ref' && t) return this.adopt(v, t);
     if (!v || !t) return v; if (v.k === 'void') throw new Unsupported('This method returns nothing, so its result cannot be used');
     const n = tn(t); if (!isNum(v)) { if (v.k === 'null' && ESIZE[t.name] && !t.dims) throw new JavaError('NullPointerException', `null cannot be unboxed into ${t.name}`); if ((v.k === 'boolean' && ['int', 'long', 'double', 'char', 'String'].includes(n)) || (v.k === 'str' && ['int', 'long', 'double', 'char', 'boolean'].includes(n))) throw new Unsupported(`Types do not match: expected ${typeStr(t)}`); return v; }
     if (n === 'String' || n === 'boolean') throw new Unsupported(`Types do not match: expected ${typeStr(t)}`);
@@ -562,29 +595,35 @@ class VM {
     if (n === 'long') { if (v.k === 'double' && !force) throw new Unsupported('A double needs a (long) cast'); return L(toL(v)); } if (n === 'double') return D(toD(v)); if (n === 'char') return V('char', Number(v.v) & 65535);
     return v;
   }
-  arr(d, elem, silent) { const r = this.alloc({ kind: 'arr', d, elem, title: typeStr(elem).replace(/(\[\])*$/, m => `[${d.length}]` + m) }); if (!silent) { const e = esize(elem); this.note(`Heap: ${r.o.title} takes ${r.o.size} bytes in one continuous block.`, `16 header + ${d.length} × ${e} = ${16 + d.length * e}${r.o.size !== 16 + d.length * e ? `, padded to ${r.o.size}` : ''}`); } return r; }
+  arr(d, elem, silent) {
+    const el = this.tname(elem), title = this.model === 'v8' ? `Array(${d.length})` : el.replace(/(\[\])*$/, m => `[${d.length}]` + m), r = this.alloc({ kind: 'arr', d, elem, title });
+    if (!silent) { const n = d.length, e = this.model === 'java' ? esize(elem) : this.model === 'v8' ? 8 : nsize(elem), h = { java: 16, v8: 48, net: 24 }[this.model], t = h + n * e; this.note(`Heap: ${title} takes ${r.o.size} bytes${this.model === 'v8' ? ': the array object, and the block that holds its items' : ' in one continuous block'}.`, `${{ java: '16 header', v8: '32 array object + 16 header', net: '24 header' }[this.model]} + ${n} × ${e} = ${t}${r.o.size !== t ? `, ${this.model === 'v8' ? 'and no block while empty' : 'padded'}: ${r.o.size}` : ''}`); } return r;
+  }
+  tname(t) { return this.model === 'java' || !root.DSA.typeName ? typeStr(t) : root.DSA.typeName(t, this.model === 'net' ? 'cs' : this.o.lang || 'js'); }
   new_(e) { const n = this.temps.length, a = e.args.map(x => { const v = this.ev(x); this.temps.push(v); return v; }); const r = this.make(e.type, a, e.line, e); this.temps.length = n; return r; }
   make(type, a, line) {
     const c = this.classes[type.name];
     if (c) {
       const f = {}; for (const x of c.fields) if (!x.isStatic) f[x.name] = this.dflt(x.type);
-      const r = this.alloc({ kind: 'obj', cls: c, f, title: c.name }); this.note(`Heap: a new ${c.name} object, ${r.o.size} bytes at ${hex(r.o.addr)}.`, `12 header + fields, rounded up to 8`);
+      const r = this.alloc({ kind: 'obj', cls: c, f, title: c.name }); this.note(`Heap: a new ${c.name} object, ${r.o.size} bytes at ${hex(r.o.addr)}.`, { java: '12 header + fields, rounded up to 8', v8: '24 header + 8 for each field', net: '16 header + fields, rounded up to 8' }[this.model]);
       this.temps.push(r);
       if (c.fields.some(x => !x.isStatic && x.init)) { const fr = { name: 'init', cls: c, scopes: [new Map()], self: r, line }; this.stack.push(fr); this.quiet++; for (const x of c.fields) if (!x.isStatic && x.init) { r.o.f[x.name] = this.co(this.ev(x.init), x.type); this.mut(r.o); } this.quiet--; this.stack.pop(); }
       const k = c.ctors.find(k => k.params.length === a.length); if (k) this.invoke(k, a, r, line); else if (a.length || c.ctors.length) throw new Unsupported(`${c.name} has no constructor with ${a.length} arguments`, line);
       this.temps.pop(); return r;
     }
     const kind = COLL[type.name]; if (!kind) { if (type.name === 'Solution') throw new Unsupported('There is no class Solution in this code', line); if (type.name === 'Object') return this.alloc({ kind: 'obj', cls: { name: 'Object', fields: [], methods: [] }, f: {}, title: 'Object' }); if (type.name === 'String') return a[0]?.k === 'ref' ? S(this.chars(a[0].o)) : a[0] || S(''); throw new Unsupported(`${type.name} is not supported yet`, line); }
-    const title = type.name, src = a[0]?.k === 'ref' ? a[0] : null; let o;
+    const jn = type.name, title = NAMES[this.model][type.name] || type.name, src = a[0]?.k === 'ref' ? a[0] : null, java = this.model === 'java'; let o;
     if (kind === 'sb') o = { kind, s: a[0]?.k === 'str' ? a[0].v : '', title };
-    else if (kind === 'map' || kind === 'set') { o = { kind, title, m: new JMap(this, title.startsWith('Linked') ? 'linked' : title.startsWith('Tree') ? 'tree' : 'hash', a[0]?.k === 'fn' ? a[0] : null) }; }
-    else o = { kind, title, d: [], cap: kind === 'deque' ? 17 : kind === 'pq' ? 11 : kind === 'linked' ? null : kind === 'stack' ? 10 : 0 };
-    if (kind === 'pq') { o.cmp = a.find(x => x.k === 'fn'); }
+    else if (kind === 'map' || kind === 'set') { o = { kind, title, m: new JMap(this, jn.startsWith('Linked') ? 'linked' : jn.startsWith('Tree') || jn.startsWith('Sorted') ? 'tree' : 'hash', a[0]?.k === 'fn' ? a[0] : null) }; }
+    else o = { kind, title, d: [], cap: !java ? (kind === 'linked' && this.model === 'net' ? null : 0) : kind === 'deque' ? 17 : kind === 'pq' ? 11 : kind === 'linked' ? null : kind === 'stack' ? 10 : 0 };
+    o.ta = type.args; if (kind === 'pq') { o.cmp = a.find(x => x.k === 'fn'); }
     const r = this.alloc(o); this.note(`Heap: a new empty ${title} at ${hex(o.addr)}.`);
     if (src) { this.quiet++; if (kind === 'map') src.o.m.each(e => o.m.put(e.k, e.v)); else for (const x of this.iter(src, line)) { if (kind === 'set') o.m.put(x, B(true)); else if (kind === 'pq') this.pqAdd(o, x); else { o.d.push(x); this.grow(o); } this.tick(); } this.quiet--; this.mut(o); }
     return r;
   }
-  grow(o) { if (o.cap == null || o.d.length <= o.cap - (o.kind === 'deque' ? 1 : 0)) return; const old = o.cap; o.cap = o.kind === 'list' ? (old === 0 ? 10 : old + (old >> 1)) : old * 2 + (o.kind === 'stack' ? 0 : 2); while (o.cap < o.d.length) o.cap *= 2; if (old) { this.tick(o.d.length); this.note(`Backing array is full: a bigger one (${old} → ${o.cap} slots) is allocated and ${o.d.length - 1} items are copied. That is the rare O(n) add.`); } else this.note(`First add: a backing array with ${o.cap} slots is created.`); }
+  grow(o) {
+    if (this.model !== 'java') { if (o.cap == null || o.d.length <= o.cap) return; const old = o.cap; o.cap = this.model === 'v8' ? v8cap(o.d.length) : old ? old * 2 : 4; while (o.cap < o.d.length) o.cap *= 2; if (old) { this.tick(o.d.length); this.note(`The block for the items is full: a bigger one (${old} → ${o.cap} slots) is allocated and ${o.d.length - 1} items are copied. That is the rare O(n) add.`); } else this.note(`First add: a block with ${o.cap} slots is created for the items.`); return; }
+    if (o.cap == null || o.d.length <= o.cap - (o.kind === 'deque' ? 1 : 0)) return; const old = o.cap; o.cap = o.kind === 'list' ? (old === 0 ? 10 : old + (old >> 1)) : old * 2 + (o.kind === 'stack' ? 0 : 2); while (o.cap < o.d.length) o.cap *= 2; if (old) { this.tick(o.d.length); this.note(`Backing array is full: a bigger one (${old} → ${o.cap} slots) is allocated and ${o.d.length - 1} items are copied. That is the rare O(n) add.`); } else this.note(`First add: a backing array with ${o.cap} slots is created.`); }
   chars(o) { return o.d.map(c => String.fromCharCode(c.v)).join(''); }
   iter(v, line) { const o = v.o; if (!o) throw new Unsupported('Cannot loop over this', line); if (o.d) return [...o.d]; if (o.m) { const r = []; o.m.each(e => r.push(e.k)); return r; } throw new Unsupported(`Cannot loop over ${o.title}`, line); }
   fn(f, a) {
@@ -661,8 +700,8 @@ class VM {
     }
     return bad();
   }
-  pqAdd(o, v) { const f = this.by(o.cmp); let i = o.d.length, s = 0; o.d.push(v); this.grow(o); while (i > 0) { const p = (i - 1) >> 1; this.tick(); if (f(v, o.d[p]) >= 0) break; o.d[i] = o.d[p]; this.tch(o, i, 1); i = p; s++; } o.d[i] = v; this.tch(o, i, 1); return s; }
-  pqPoll(o) { const f = this.by(o.cmp), top = o.d[0], v = o.d.pop(), n = o.d.length; let s = 0; if (n) { let i = 0; while (i < n >> 1) { let c = 2 * i + 1; if (c + 1 < n && f(o.d[c], o.d[c + 1]) > 0) c++; this.tick(); if (f(v, o.d[c]) <= 0) break; o.d[i] = o.d[c]; this.tch(o, i, 1); i = c; s++; } o.d[i] = v; this.tch(o, i, 1); } return [top, s]; }
+  pqAdd(o, v) { const f = this.by(o.cmp), D = this.model === 'net' ? 4 : 2; let i = o.d.length, s = 0; o.d.push(v); this.grow(o); while (i > 0) { const p = Math.floor((i - 1) / D); this.tick(); if (f(v, o.d[p]) >= 0) break; o.d[i] = o.d[p]; this.tch(o, i, 1); i = p; s++; } o.d[i] = v; this.tch(o, i, 1); return s; }
+  pqPoll(o) { const f = this.by(o.cmp), D = this.model === 'net' ? 4 : 2, top = o.d[0], v = o.d.pop(), n = o.d.length; let s = 0; if (n) { let i = 0; while (D * i + 1 < n) { let c = D * i + 1; for (let q = c + 1; q < Math.min(n, D * i + 1 + D); q++) if (f(o.d[c], o.d[q]) > 0) c = q; this.tick(); if (f(v, o.d[c]) <= 0) break; o.d[i] = o.d[c]; this.tch(o, i, 1); i = c; s++; } o.d[i] = v; this.tch(o, i, 1); } return [top, s]; }
   lib(r, n, a, e) {
     const line = e.line, x = a[0], y = a[1], bad = () => { throw new Unsupported(`.${n}() is not supported on ${r.k === 'str' ? 'String' : r.o?.title || r.k} yet`, line); };
     if (n === 'equals') { const q = this.same(r, x); if (this.trace && !this.quiet) this.cmps.push(`${e.src} is ${q}`); return B(q); }
@@ -683,7 +722,7 @@ class VM {
     if (r.k !== 'ref') return bad(); const o = r.o;
     if (n === 'toString') return S(this.str(r)); if (n === 'hashCode') return I(this.hash(r));
     if (o.kind === 'arr') { if (n === 'clone') { this.tick(o.d.length); return this.arr([...o.d], o.elem); } return bad(); }
-    if (o.kind === 'sb') { const R0 = s => { o.s = s; this.mut(o); return r; }; switch (n) { case 'append': this.note(`Appends ${JSON.stringify(this.str(x))} to the same buffer. No new String is made.`); return R0(o.s + this.str(x)); case 'length': return I(o.s.length); case 'charAt': return V('char', o.s.charCodeAt(x.v)); case 'reverse': this.tick(o.s.length); return R0([...o.s].reverse().join('')); case 'insert': this.tick(o.s.length); return R0(o.s.slice(0, x.v) + this.str(y) + o.s.slice(x.v)); case 'deleteCharAt': return R0(o.s.slice(0, x.v) + o.s.slice(x.v + 1)); case 'delete': return R0(o.s.slice(0, x.v) + o.s.slice(y.v)); case 'setLength': R0(o.s.slice(0, x.v)); return VOID; case 'setCharAt': R0(o.s.slice(0, x.v) + String.fromCharCode(y.v) + o.s.slice(x.v + 1)); return VOID; case 'isEmpty': return B(!o.s); } return bad(); }
+    if (o.kind === 'sb') { const R0 = s => { if (this.model === 'v8' && s.length > o.s.length) { o.parts = (o.parts || 0) + 1; if (o.parts > (o.cap || 0)) o.cap = v8cap(o.parts); } o.s = s; this.mut(o); return r; }; switch (n) { case 'append': this.note(`Appends ${JSON.stringify(this.str(x))} ${this.model === 'v8' ? 'to the array of pieces. They are joined once, at the end.' : 'to the same buffer. No new String is made.'}`); return R0(o.s + this.str(x)); case 'length': return I(o.s.length); case 'charAt': return V('char', o.s.charCodeAt(x.v)); case 'reverse': this.tick(o.s.length); return R0([...o.s].reverse().join('')); case 'insert': this.tick(o.s.length); return R0(o.s.slice(0, x.v) + this.str(y) + o.s.slice(x.v)); case 'deleteCharAt': return R0(o.s.slice(0, x.v) + o.s.slice(x.v + 1)); case 'delete': return R0(o.s.slice(0, x.v) + o.s.slice(y.v)); case 'setLength': R0(o.s.slice(0, x.v)); return VOID; case 'setCharAt': R0(o.s.slice(0, x.v) + String.fromCharCode(y.v) + o.s.slice(x.v + 1)); return VOID; case 'isEmpty': return B(!o.s); } return bad(); }
     const size = o.d ? o.d.length : o.m.n;
     if (n === 'size') return I(size); if (n === 'isEmpty') return B(size === 0); if (n === 'clear') { if (o.d) o.d = []; else { o.m.reset(); } this.mut(o); return VOID; }
     if (n === 'forEach') { if (o.kind === 'map') o.m.each(e => this.fn(x, [e.k, e.v])); else this.iter(r).forEach(v => this.fn(x, [v])); return VOID; }
@@ -691,7 +730,7 @@ class VM {
     if (o.kind === 'map' || o.kind === 'set') return this.maps(r, o, n, a, bad);
     const d = o.d, rm = (i, why) => { if (!d.length) { if (why) throw new JavaError(o.kind === 'stack' ? 'EmptyStackException' : 'NoSuchElementException', `The ${o.title} is empty`, line); return NULL; } const v = i < 0 ? d.pop() : d.shift(); this.mut(o); this.note(`Removes ${this.show(v)} from the ${i < 0 ? (o.kind === 'stack' ? 'top' : 'back') : 'front'}. O(1).`); return v; };
     const pk = (i, why) => { if (!d.length) { if (why) throw new JavaError(o.kind === 'stack' ? 'EmptyStackException' : 'NoSuchElementException', `The ${o.title} is empty`, line); return NULL; } const j = i < 0 ? d.length - 1 : 0; this.tch(o, j); this.note(`Looks at ${this.show(d[j])} without removing it. O(1).`); return d[j]; };
-    const back = v => { d.push(v); this.grow(o); this.tch(o, d.length - 1, 1); this.mut(o); this.note(`Adds ${this.show(v)} at the ${o.kind === 'stack' ? 'top' : 'end'}. O(1).`); return B(true); }, front = v => { d.unshift(v); this.grow(o); this.tch(o, 0, 1); this.mut(o); this.note(`Adds ${this.show(v)} at the front. O(1).`); return B(true); };
+    const back = v => { if (v.k === 'ref') this.adopt(v, o.ta?.[0]); d.push(v); this.grow(o); this.tch(o, d.length - 1, 1); this.mut(o); this.note(`Adds ${this.show(v)} at the ${o.kind === 'stack' ? 'top' : 'end'}. O(1).`); return B(true); }, front = v => { d.unshift(v); this.grow(o); this.tch(o, 0, 1); this.mut(o); this.note(`Adds ${this.show(v)} at the front. O(1).`); return B(true); };
     if (o.kind === 'pq') { switch (n) { case 'add': case 'offer': { const s = this.pqAdd(o, x); this.mut(o); this.note(`Heap insert: ${this.show(x)} starts at the end and moves up ${s} level${s === 1 ? '' : 's'}. At most log n.`); return B(true); } case 'poll': case 'remove': { if (x) { const i = d.findIndex(v => this.same(v, x)); this.tick(d.length); if (i < 0) return B(false); const rest = d.filter((_, j) => j !== i); o.d = []; rest.forEach(v => this.pqAdd(o, v)); this.mut(o); return B(true); } if (!d.length) return rm(0, n === 'remove'); const [v, s] = this.pqPoll(o); this.mut(o); this.note(`Takes the root ${this.show(v)}. The last item moves to the root and sinks ${s} level${s === 1 ? '' : 's'}. At most log n.`); return v; } case 'peek': return pk(0); case 'contains': this.tick(size); return B(d.some(v => this.same(v, x))); case 'addAll': this.iter(x).forEach(v => this.pqAdd(o, v)); this.mut(o); return B(true); } return bad(); }
     const bound = i => { if (i < 0 || i >= d.length) throw new JavaError('IndexOutOfBoundsException', `Index ${i} out of bounds for length ${d.length}`, line); };
     const isStack = o.kind === 'stack';
@@ -713,9 +752,9 @@ class VM {
     return bad();
   }
   maps(r, o, n, a, bad) {
-    const m = o.m, x = a[0], y = a[1]; const where = () => m.type === 'hash' || m.type === 'linked' ? `bucket ${m.idx(this.spread(x))} of ${m.cap}` : `about log₂(${Math.max(1, m.n)}) steps down the tree`;
-    const math = () => m.type === 'tree' ? undefined : `hash(${this.show(x)}) = ${this.hash(x)}, then hash & (${m.cap} − 1) = ${m.idx(this.spread(x))}`;
-    const put = (k, v) => { const had = m.get(k), cap = m.cap; const old = m.put(k, v); this.tch(o, this.str(k), 1); this.mut(o); if (this.trace && !this.quiet) { this.note(`${had ? 'Updates' : 'Stores'} ${o.kind === 'set' ? this.show(k) : `${this.show(k)} → ${this.show(v)}`} in ${where()}. ${m.type === 'tree' ? 'O(log n).' : 'O(1) on average.'}`, math()); if (m.cap !== cap) this.note(`More than 75% full, so the table doubles (${cap} → ${m.cap}) and every entry is placed again.`); } return old; };
+    const m = o.m, x = a[0], y = a[1]; const jv = this.model === 'java', kx = x && (x.k === 'int' || x.k === 'char'), hx = () => x.k === 'char' && this.model === 'net' ? x.v | (x.v << 16) : x.v; const where = () => m.type !== 'tree' && !jv ? (this.model === 'v8' ? 'the hash table' : kx && m.mcap ? `bucket ${(hx() >>> 0) % m.mcap} of ${m.mcap}` : 'the hash table') : m.type === 'hash' || m.type === 'linked' ? `bucket ${m.idx(this.spread(x))} of ${m.cap}` : `about log₂(${Math.max(1, m.n)}) steps down the tree`;
+    const math = () => m.type === 'tree' ? undefined : this.model === 'v8' ? 'V8 keeps entries in the order they were added. The hash only finds the right chain.' : this.model === 'net' ? (kx && m.mcap ? `hash(${this.show(x)}) = ${hx()}${hx() < 0 ? `, read as ${hx() >>> 0}` : ''}, then ${hx() >>> 0} % ${m.mcap} = ${(hx() >>> 0) % m.mcap}` : x.k === 'str' ? '.NET hashes text differently on every run, so the bucket number is not fixed.' : undefined) : `hash(${this.show(x)}) = ${this.hash(x)}, then hash & (${m.cap} − 1) = ${m.idx(this.spread(x))}`;
+    const put = (k, v) => { if (v.k === 'ref') this.adopt(v, o.ta?.[1]); const had = m.get(k), cap = jv ? m.cap : m.mcap; const old = m.put(k, v); this.tch(o, this.str(k), 1); this.mut(o); if (this.trace && !this.quiet) { this.note(`${had ? 'Updates' : 'Stores'} ${o.kind === 'set' ? this.show(k) : `${this.show(k)} → ${this.show(v)}`} in ${where()}. ${m.type === 'tree' ? 'O(log n).' : 'O(1) on average.'}`, math()); const nc = jv ? m.cap : m.mcap; if (nc !== cap) this.note(!cap ? `First entry: a table with ${nc} slots is created.` : `${jv ? 'More than 75% full' : 'The table is full'}, so it grows (${cap} → ${nc}) and every entry is placed again.`); } return old; };
     if (m.type === 'tree') this.tick(Math.ceil(Math.log2(m.n + 1)));
     const look = () => { const g = m.get(x); this.tch(o, this.str(x)); this.note(`Looks for ${this.show(x)} in ${where()}: ${g ? 'found' : 'not there'}.`, math()); return g; };
     if (o.kind === 'set') switch (n) {
@@ -748,18 +787,20 @@ class VM {
 
 class JMap {
   constructor(vm, type, cmp) { this.vm = vm; this.type = type; this.by = vm.by(cmp); this.reset(); }
-  reset() { this.table = null; this.cap = this.cap || 16; if (this.table === null) this.b = Array.from({ length: this.cap }, () => []); this.n = 0; this.list = []; }
+  reset() { this.slots = []; this.free = []; this.mcap = this.vm.model === 'v8' ? 4 : 0; this.table = null; this.cap = this.cap || 16; if (this.table === null) this.b = Array.from({ length: this.cap }, () => []); this.n = 0; this.list = []; }
   idx(h) { return h & (this.cap - 1); }
   tpos(k) { let lo = 0, hi = this.list.length; while (lo < hi) { const m = (lo + hi) >> 1, c = this.by(this.list[m].k, k); if (c === 0) return [m, true]; if (c < 0) lo = m + 1; else hi = m; } return [lo, false]; }
   get(k) { if (this.type === 'tree') { const [i, f] = this.tpos(k); return f ? this.list[i] : null; } return this.b[this.idx(this.vm.spread(k))].find(e => this.vm.same(e.k, k)) || null; }
   put(k, v) {
     const g = this.get(k); if (g) { const o = g.v; g.v = v; return o; } const e = { k, v }; this.n++;
+    if (this.vm.model !== 'java' && this.type !== 'tree') { if (this.vm.model === 'net' && this.free.length) e.i = this.free.pop(); else { if (this.slots.length >= this.mcap) { if (this.vm.model === 'v8') { if (this.n - 1 > this.mcap / 2) this.mcap *= 2; this.slots = this.slots.filter(Boolean); this.slots.forEach((q, i) => { q.i = i; }); } else this.mcap = nextPrime(this.mcap ? this.mcap * 2 : 3); this.vm.tick(this.n - 1); } e.i = this.slots.length; } this.slots[e.i] = e; }
     if (this.type === 'tree') { this.list.splice(this.tpos(k)[0], 0, e); return null; }
     this.table = 1; this.b[this.idx(this.vm.spread(k))].push(e); if (this.type === 'linked') this.list.push(e);
-    if (this.n > this.cap * .75) { const all = this.b.flat(); this.cap *= 2; this.b = Array.from({ length: this.cap }, () => []); for (const x of all) { this.b[this.idx(this.vm.spread(x.k))].push(x); } this.vm.tick(this.n); } return null;
+    if (this.n > this.cap * .75) { const all = this.b.flat(); this.cap *= 2; this.b = Array.from({ length: this.cap }, () => []); for (const x of all) { this.b[this.idx(this.vm.spread(x.k))].push(x); } if (this.vm.model === 'java') this.vm.tick(this.n); } return null;
   }
-  del(k) { const g = this.get(k); if (!g) return null; this.n--; if (this.type !== 'hash') this.list.splice(this.list.indexOf(g), 1); if (this.type !== 'tree') { const b = this.b[this.idx(this.vm.spread(k))]; b.splice(b.indexOf(g), 1); } return g; }
-  each(f) { if (this.type === 'hash') this.b.forEach((b, i) => b.forEach(e => f(e, i))); else [...this.list].forEach(e => f(e, this.type === 'tree' ? null : this.idx(this.vm.spread(e.k)))); }
+  del(k) { const g = this.get(k); if (!g) return null; this.n--; if (g.i != null) { this.slots[g.i] = null; this.free.push(g.i); } if (this.type !== 'hash') this.list.splice(this.list.indexOf(g), 1); if (this.type !== 'tree') { const b = this.b[this.idx(this.vm.spread(k))]; b.splice(b.indexOf(g), 1); } return g; }
+  label(e, b) { if (this.type === 'tree') return ''; if (this.vm.model === 'java') return `bucket ${b}`; const k = e.k; return `entry ${e.i}` + (this.vm.model === 'net' && (k.k === 'int' || k.k === 'char') ? `, bucket ${((k.k === 'char' ? k.v | (k.v << 16) : k.v) >>> 0) % this.mcap}` : ''); }
+  each(f) { if (this.vm.model !== 'java' && this.type !== 'tree') { [...this.slots].forEach(e => e && f(e, null)); return; } if (this.type === 'hash') this.b.forEach((b, i) => b.forEach(e => f(e, i))); else [...this.list].forEach(e => f(e, this.type === 'tree' ? null : this.idx(this.vm.spread(e.k)))); }
 }
 
 /* Which variables are used as an index into which array, so the page can draw pointers. */
@@ -780,7 +821,7 @@ function addMain(src) {
   const c = cls.Solution || Object.values(cls).find(c => c.name !== 'Main' && c.methods.length && !NODES[c.name]) || cls.Main; const called = new Set(); (src.match(/\b\w+(?=\s*\()/g) || []).forEach((w, i, a) => { if (a.indexOf(w) !== i) called.add(w); });
   const m = c.methods.find(m => !called.has(m.name)) || c.methods[c.methods.length - 1]; if (!m) return pre + src;
   const samp = t => { const s = typeStr(t); return { int: '3', long: '3L', double: '2.0', boolean: 'true', char: "'a'", String: '"abcabcbb"', 'int[]': 'new int[]{2, 7, 11, 15}', 'int[][]': 'new int[][]{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}', 'char[]': '"hello".toCharArray()', 'String[]': 'new String[]{"flower", "flow", "flight"}', 'List<Integer>': 'Arrays.asList(4, 1, 3)', ListNode: 'new ListNode(1, new ListNode(2, new ListNode(3)))', TreeNode: 'new TreeNode(4, new TreeNode(2), new TreeNode(6))' }[s] || 'null'; };
-  const dec = m.params.map(p => `        ${typeStr(p.type)} ${p.name} = ${samp(p.type)};\n`).join('');
+  const dec = m.params.map(p => `        ${typeStr(p.type)} ${p.name} = ${(p.name === 'target' && typeStr(p.type) === 'int' ? '9' : samp(p.type))};\n`).join('');
   const call = `${m.isStatic ? (c === cls.Main ? '' : c.name + '.') : `new ${c.name}().`}${m.name}(${m.params.map(p => p.name).join(', ')})`, rt = typeStr(m.type);
   const body = m.type.name === 'void' && !m.type.dims ? `        ${call};\n` : `        ${rt} answer = ${call};\n        System.out.println(${m.type.dims === 1 ? 'Arrays.toString(answer)' : m.type.dims ? 'Arrays.deepToString(answer)' : 'answer'});\n`;
   return pre + src.replace(/\s*$/, '\n\n') + `class Main {\n    // Sample input. Change it to test your own case.\n    public static void main(String[] args) {\n${dec}${body}    }\n}\n`;
@@ -791,12 +832,12 @@ function withMain(classes, body) {
   for (const n in classes) { const c = classes[n]; const has = c.methods.some(x => x.name === 'main'); if (has) done = true; out[n] = has ? { ...c, methods: [...c.methods.filter(x => x.name !== 'main'), { ...m, cls: n }] } : c; }
   if (!done) out.Main = { ...out.Main, methods: [...out.Main.methods, m] }; return out;
 }
-const run = (classes, o) => new VM(classes, o).run();
+const run = (classes, o) => new (classes.Main?.lang === 'cs' ? root.DSA._.CsVM : VM)(classes, o).run();
 
 /* Growth classes and a simple best-fit against measured points. */
 const F = { '1': () => 1, 'log n': n => Math.log2(n + 1), 'n': n => n, 'n log n': n => n * Math.log2(n + 1), 'n²': n => n * n, 'n³': n => n ** 3, '1.6ⁿ': n => 1.618 ** n, '2ⁿ': n => 2 ** n, 'n!': n => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; } };
 function fitTo(name, pts) { const f = F[name], xs = pts.map(p => f(p.n)), ys = pts.map(p => p.y), w = ys.map(y => 1 / Math.max(1, y) ** 1.6); const W = w.reduce((a, b) => a + b), mx = xs.reduce((s, x, i) => s + w[i] * x, 0) / W, my = ys.reduce((s, y, i) => s + w[i] * y, 0) / W; let sxy = 0, sxx = 0; xs.forEach((x, i) => { sxy += w[i] * (x - mx) * (ys[i] - my); sxx += w[i] * (x - mx) ** 2; }); const a = sxx ? sxy / sxx : 0, b = my - a * mx; const err = Math.sqrt(xs.reduce((s, x, i) => s + ((a * x + b - ys[i]) / Math.max(1, ys[i])) ** 2, 0) / xs.length); return { name, a, b, err, at: n => a * f(n) + b }; }
 function bestFit(pts) { const lo = Math.min(...pts.map(p => p.y)), hi = Math.max(...pts.map(p => p.y)); if (hi - lo <= Math.max(1, lo * .12)) return fitTo('1', pts); const all = Object.keys(F).filter(n => n !== '1').map(n => fitTo(n, pts)).filter(f => f.a > 0); const m = Math.min(...all.map(f => f.err)); return all.find(f => f.err <= m * 1.15 + .004) || fitTo('1', pts); }
 
-root.DSA = { parse, run, withMain, indexVars, addMain, F, fitTo, bestFit, hex, Unsupported };
+root.DSA = { _: { VM, Parser, JMap, JavaError, Unsupported, Limit, V, I, B, S, D, L, R, NULL, VOID, typeStr, tokenize, PRIM, MODS, BOX, neg, toD, dstr, isNum, COLL }, parse, run, withMain, indexVars, addMain, F, fitTo, bestFit, hex, Unsupported };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -56,7 +56,7 @@ class Gen {
   isInt(t) { return ['int', 'long', 'char', 'short', 'byte'].includes(this.n(t)); }
   el(t) { return t.dims ? { ...t, dims: t.dims - 1 } : t.args[0] || T('Object'); }
   tp(t, nul = true) {
-    if (this.cs) { let s = { boolean: 'bool', String: 'string', Integer: 'int', Long: 'long', Double: 'double', Character: 'char', Boolean: 'bool', Object: 'object' }[t.name] || (LISTS.has(t.name) ? 'List' : MAPS.has(t.name) ? 'Dictionary' : SETS.has(t.name) ? 'HashSet' : STACKS.has(t.name) ? 'Stack' : t.name); if (t.name === 'PriorityQueue') s = `PriorityQueue<${this.tp(t.args[0])}, ${this.tp(t.args[0])}>`; else if (t.args.length) s += `<${t.args.map(a => this.tp(a)).join(', ')}>`; return s + '[]'.repeat(t.dims); }
+    if (this.cs) { let s = { boolean: 'bool', String: 'string', Integer: 'int', Long: 'long', Double: 'double', Character: 'char', Boolean: 'bool', Object: 'object' }[t.name] || (LISTS.has(t.name) ? 'List' : t.name === 'TreeMap' ? 'SortedDictionary' : t.name === 'TreeSet' ? 'SortedSet' : MAPS.has(t.name) ? 'Dictionary' : SETS.has(t.name) ? 'HashSet' : STACKS.has(t.name) ? 'Stack' : t.name); if (t.name === 'PriorityQueue') s = `PriorityQueue<${this.tp(t.args[0])}, ${this.tp(t.args[0])}>`; else if (t.args.length) s += `<${t.args.map(a => this.tp(a)).join(', ')}>`; return s + '[]'.repeat(t.dims); }
     if (t.dims) { const e = this.tp(this.el(t), this.isC(this.el(t))); return (/[| ]/.test(e) && !/[>\]]$/.test(e) ? `(${e})` : e) + '[]'; }
     const n = this.n(t); if (['int', 'long', 'double', 'float'].includes(n)) return 'number'; if (n === 'String' || n === 'char') return 'string'; if (n === 'boolean' || n === 'void') return n; if (SBS.has(n)) return 'string[]';
     if (LISTS.has(n) || STACKS.has(n) || n === 'Queue') return this.tp(t.args[0], false) + '[]'; if (MAPS.has(n)) return `Map<${this.tp(t.args[0], false)}, ${this.tp(t.args[1], false)}>`; if (SETS.has(n)) return `Set<${this.tp(t.args[0], false)}>`; if (n === 'PriorityQueue') return `Heap<${this.tp(t.args[0], false)}>`;
@@ -295,5 +295,6 @@ class Gen {
     return parts.flatMap((p, i) => i ? [{ t: '', l: [] }, ...p] : p);
   }
 }
+D.typeName = (t, lang) => { try { if (lang === 'java') return D._.typeStr(t); if (lang === 'js') { const s = new Gen({ [t.name]: 1 }, 'ts').tp(t, false); return /\[\]$/.test(s) ? 'Array' : s.replace(/<.*/, ''); } return new Gen({ [t.name]: 1 }, lang).tp(t, false); } catch (e) { return D._.typeStr(t); } };
 D.translate = (classes, lang) => { const g = new Gen(classes, lang), out = g.program(); for (const [e, t] of g.seen) if (e.src && t.length < 90) e.src = t; return out; };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

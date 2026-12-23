@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>DSA memory lab</title>
-<meta name="claude:search" content="An interactive algorithm visualizer with 104 problems and 263 solutions, from brute force to best, in Java, JavaScript, TypeScript and C#. Step line by line and watch the call stack, heap, addresses and hash buckets. Covers arrays, windows, lists, trees, heaps, graphs, DP and greedy, with measured time and space charts, a quiz and a box for your own Java. Silver page, dark memory screen, orange pointer. Also known as a DSA visualizer or Big O lab.">
+<title>DSA lab</title>
+<meta name="claude:search" content="An interactive algorithm visualizer with 104 problems and 263 solutions, from brute force to best, in Java, JavaScript, TypeScript and C#. Step line by line and watch the call stack, heap, addresses and hash buckets. Covers arrays, windows, lists, trees, heaps, graphs, DP and greedy, with measured time and space charts, a quiz, and a box where your own Java, JavaScript, TypeScript or C# runs with each language's own memory sizes. Silver page, dark memory screen, orange pointer. Also known as a DSA visualizer or Big O lab.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c0d0e'/%3E%3Crect x='6' y='8' width='5' height='16' fill='%23ff4f00'/%3E%3Cpath d='M15 9h11v5H15zM15 18h11v5H15z' fill='%23fff'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +39,7 @@ header{padding-bottom:14px!important}
 @media(max-width:560px){#find{width:100%}.scale:not(.road) button{padding:14px 2px 4px 4px;font-size:13px;letter-spacing:-.04em}}
 </style>
 <header class="band">
-  <div class="top"><div><h1>DSA memory lab</h1><p>Every solution from brute force to best, line by line, with the stack, the heap and the cost.</p></div>
+  <div class="top"><div><h1>DSA lab</h1><p>Every solution from brute force to best, line by line, with the stack, the heap and the cost.</p></div>
   <div class="tools"><input id="find" type="search" placeholder="Find a problem" aria-label="Find a problem"><button id="mode"></button><button id="mine">Paste my own code</button></div></div>
   <nav class="scale" id="scale" aria-label="Topics"></nav>
   <div class="chips" id="chips"></div>
@@ -66,6 +66,7 @@ header{padding-bottom:14px!important}
 .kw{color:light-dark(#b13600,#ff9466)}.st{color:light-dark(#096b45,#7fd6ac)}.nu{color:light-dark(#1d4fa8,#93b8ff)}.cm{color:var(--soft)}
 #ed{width:100%;min-height:460px;flex:1;border:0;background:transparent;color:inherit;font:16px/1.55 var(--mono);padding:12px;resize:vertical;tab-size:4;white-space:pre;overflow:auto}
 .err{background:light-dark(#ffe1e1,#4a1717);padding:10px 14px;margin:0;max-width:none}
+.err.tip{background:var(--bg)}
 .stage{background:var(--stage);color:#f1f2f3;border-radius:0 0 8px 0;padding:14px;position:relative;color-scheme:dark;overflow:clip}
 .read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}.read div{border-top:1px solid #5c6067;padding-top:5px;font-size:13px;color:#b5bac1;line-height:1.25}.read b{display:block;font:500 22px/1.2 var(--mono);color:#fff}
 .mem{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:30px}
@@ -101,14 +102,15 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:34px;b
     <div class="codebox">
       <div class="langs" id="langs" role="group" aria-label="Language"></div>
       <div class="bar"><button id="edit">Edit code</button><button id="run" hidden>Run</button><button id="reset" hidden>Reset</button><button id="copy">Copy</button><span class="soft" id="hint" style="font-size:14px">×N = times this line has run</span></div>
-      <p class="err" id="err" hidden></p>
+      <p class="err" id="err" role="alert" hidden></p>
+      <p class="err tip" id="tip" hidden></p>
       <div id="code" class="m" tabindex="0" aria-label="Java code"></div>
       <textarea id="ed" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Java code editor"></textarea>
     </div>
     <div class="stage" id="stage"><svg id="wires" aria-hidden="true"></svg><div class="read" id="read"></div>
-      <div class="mem"><div><h3>Stack: one frame per running method</h3><div id="stack"></div></div><div><h3>Heap: objects, found by address</h3><div id="heap"></div></div></div>
+      <div class="mem"><div><h3>Stack: one frame per running call</h3><div id="stack"></div></div><div><h3>Heap: objects, found by address</h3><div id="heap"></div></div></div>
       <div class="key"><span><i style="background:#1f4e8c"></i>read in this step</span><span><i style="background:#ff4f00"></i>written in this step</span><span><i style="border:1px dashed #a2a8b0"></i>garbage: nothing points here</span></div>
-      <p id="memo" hidden></p>
+      <p id="memo"></p>
       <div class="out" id="out"></div>
     </div>
   </div>
@@ -128,7 +130,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:34px;b
 <section class="band" id="lab"><h2>Growth lab</h2><p id="labp"></p><div class="charts" id="charts"></div><div class="lim" id="bars"></div></section>
 <section class="band" id="why"></section>
 <section class="band" id="limits"><h2>Read the constraint, guess the solution</h2><p>The largest n that finishes in about one second, at 10 crore (10⁸) simple steps per second. Bars are on a log scale.</p><div class="lim" id="lim"></div></section>
-<footer class="band" id="foot"><h3>What is exact and what is simplified</h3><p>The Java version runs in a small interpreter inside this page. The JavaScript, TypeScript and C# versions are translated from it line by line, and all of them were run to check that they give the same answers. Values, hash buckets and heap order follow Java’s rules. Sizes follow a 64-bit HotSpot JVM with compressed references: 12-byte object header, 16-byte array header, 4-byte references. Addresses are simulated, because a real JVM hides them and the garbage collector moves objects. Frame size is an estimate. Strings and boxed numbers are drawn in place to keep the picture readable, although they are heap objects too.</p><p>Your own code must be Java for now. Not supported yet: try/catch, inheritance, interfaces, streams, records and threads.</p></footer>
+<footer class="band" id="foot"><h3>What is exact and what is simplified</h3><p>The built-in solutions are written once in Java and translated line by line. All of them were run in real Java, Node.js and .NET to check that they give the same answers. The memory view changes with the language tab. Java follows a 64-bit HotSpot JVM with compressed references. JavaScript and TypeScript follow Node.js 22 with 64-bit V8. C# follows 64-bit .NET 8. The sizes were compared with real measurements, but other versions can differ, and Chrome uses smaller references than Node.js.</p><p>Addresses are simulated, because every one of these languages hides them and the garbage collector moves objects. Frame size is an estimate. Strings are drawn in place to keep the picture readable, although they are heap objects too. V8 also changes how it stores arrays and objects while a program runs, so the JavaScript sizes show the usual case. .NET makes its string hash codes random on each run, so string buckets in C# are only an example.</p><p>Your own code can be in any of the four languages. Java and C# run in small interpreters inside this page. JavaScript and TypeScript run in your browser’s own engine, and TypeScript types are removed, not checked. Not supported yet: try/catch and inheritance in Java and C#, and import, streams, threads and async steps in any language.</p></footer>
 </main>
 <script src="engine.js"></script>
 <script src="lessons.js"></script>
@@ -136,6 +138,8 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:34px;b
 <script src="ways.js"></script>
 <script src="translate.js"></script>
 <script src="bangs.js"></script>
+<script src="csharp.js"></script>
+<script src="jsengine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

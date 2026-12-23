@@ -22,14 +22,24 @@ class Main {
 `;
 const MINE = { id: 'my-code', title: 'My code', time: null }; MINE.ways = [MINE];
 const LANG = { java: 'Java', js: 'JavaScript', ts: 'TypeScript', cs: 'C#' }, OLD = { fib: 'fib-memo', 'two-sum-brute': 'two-sum' };
-const MEMO = { java: '', js: 'Memory is drawn the way Java stores it, because browsers hide theirs. The stack, the heap and the references work the same way in JavaScript. Exact sizes and the inside of a Map differ.', cs: 'Memory is drawn the way Java stores it. C# works the same way, with other sizes: on 64-bit .NET an object has 16 bytes of overhead and a reference takes 8 bytes.' }; MEMO.ts = MEMO.js.replace('in JavaScript', 'in TypeScript, which runs as JavaScript');
+const MEMO = { java: 'Sizes follow Java: a 64-bit HotSpot JVM. An object has a 12-byte header and a reference takes 4 bytes.', js: 'Sizes follow JavaScript in Node.js (64-bit V8). An object has a 24-byte header, every slot takes 8 bytes, and a Map keeps its entries in the order you added them.', cs: 'Sizes follow C# on 64-bit .NET 8. An object has 16 bytes of overhead, a reference takes 8 bytes, and a Dictionary keeps its entries in one array, with a second array of buckets.' }; MEMO.ts = MEMO.js.replace('JavaScript in', 'TypeScript, which runs as JavaScript in');
+const lang = () => store.lang || 'java', OPT = { java: { model: 'java' }, js: { model: 'v8', lang: 'js' }, ts: { model: 'v8', lang: 'ts' }, cs: { model: 'net' } };
 const KEY = 'dsa-memory-lab'; let store = {}; try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
 store.edits = store.edits || {}; store.done = (store.done || []).filter(id => LESSONS.some(l => l.id === id)); const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { } };
 let L = LESSONS[0], C = L.ways[0], wi = 0, rows = [], src = '', cls = null, R = { steps: [] }, S = 0, timer = 0, editing = false, idx = {}, asking = false, verdict = '', score = [0, 0], labT = 0;
 
 const lead = s => { if (!s || !s.startsWith('O(')) return null; let d = 0; for (let i = 1; i < s.length; i++) { if (s[i] === '(') d++; if (s[i] === ')' && !--d) return s.slice(0, i + 1); } }, bigT = l => l.big ? `O(${l.big})` : lead(l.timeNote) || `O(${l.time})`, bigS = l => lead(l.spaceNote) || `O(${l.space})`;
 const byId = i0 => { const id = OLD[i0] || i0; return id === MINE.id ? MINE : LESSONS.find(l => l.id === id); };
-const base = () => C === MINE ? START : C.src, ekey = () => C.id || L.id + '~' + C.name;
+const base = () => C === MINE ? START : C.src, ekey = (g = 'java') => (C.id || L.id + '~' + C.name) + (g === 'java' ? '' : '@' + g);
+let native = false, tip = '', job = 0;
+/* which text does this tab show? Own code in this language runs in that language's engine. Otherwise the Java solution is translated. */
+function pick() {
+  const g = lang(), E = store.edits, o = E[ekey(g)]; native = false; tip = tip || ''; if (g !== 'java' && o != null) { native = true; src = o; return; }
+  if (L === MINE && g !== 'java') { const q = g === 'js' ? 'ts' : g === 'ts' ? 'js' : ''; if (q && E[ekey(q)] != null) { native = true; src = E[ekey(q)]; if (g === 'js') src = { ts: src }; return; } }
+  src = E[ekey()] ?? base(); const w = L === MINE && E[ekey()] == null && Object.keys(LANG).find(k => k !== g && E[ekey(k)] != null); if (w) tip = `Your own code is in ${LANG[w]}. This tab shows a sample, because the page cannot translate from ${LANG[w]} to ${LANG[g]}.`;
+}
+const MARK = { java: [/System\.out/, /\bboolean\b/, /\bString\b/, /\.length\(\)|\.charAt\(|\.equals\(/, /\b(HashMap|ArrayList|HashSet|ArrayDeque|Integer|Character)\b/, /\bpublic [\w<>\[\], ]+ [a-z]\w*\(/, /->/, /^import java/m, /\.length\b(?!\()/], cs: [/\bConsole\./, /^\s*using [A-Z]/m, /\bforeach\b/, /\b(Dictionary|IList|List<int>|IEnumerable)\b/, /\.(Length|Count|Add|ContainsKey|TryGetValue|Push|Pop|Enqueue)\b/, /\bpublic [\w<>\[\], ?]+ [A-Z]\w*\([^)]*\)\s*(\{|=>|$)/m, /\bbool\b/, /\bstring\b(?!\s*[;,)=|\[])/, /\bvar \w+ = new\b/], js: [/\bfunction\b/, /\bconsole\./, /===|!==/, /\b(let|const) [\w[{]/, /\([\w, ]*\) =>/, /@param \{/, /\bconstructor\(/, /\bprototype\b/] };
+function detect(s) { const q = {}; for (const k in MARK) q[k] = MARK[k].filter(r => r.test(s)).length; const g = lang(), ts = /[\w)\]?]\s*:\s*(number|string|boolean|void|any|unknown|ListNode|TreeNode|Map<|Set<|Array<|\[)|^\s*(interface|type|enum) \w+/m.test(s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\{[^{}]*\}(?=\s*[;,)])/g, '')); if (ts && q.js) q.js++; const b = Object.keys(q).sort((x, y) => q[y] - q[x])[0], now = g === 'ts' ? 'js' : g; if (!q[b] || q[now] >= q[b]) return g === 'js' && ts && q.js ? 'ts' : g; return b === 'js' ? (ts ? 'ts' : 'js') : b; }
 
 /* ---- lessons ---- */
 const okId = l => store.done.includes(l.id), chip = l => `<button data-l="${l.id}" aria-pressed="${l === L}">${okId(l) ? '✓ ' : ''}${esc(l.title)}</button>`;
@@ -42,12 +52,12 @@ function nav(tab) {
   const s = $('scale').querySelector('[aria-pressed=true]'), c = $('chips').querySelector('[aria-pressed=true]'); if (s) $('scale').scrollLeft = s.offsetLeft - 60; if (c) $('chips').scrollLeft = c.offsetLeft - 60;
 }
 function open(l, push, k = 0) {
-  const same = l === L && started; stop(); L = l; wi = Math.min(k, l.ways.length - 1); C = l.ways[wi]; started = true; src = store.edits[ekey()] ?? base(); store.last = l.id; save(); score = [0, 0]; verdict = '';
+  const same = l === L && started; stop(); L = l; wi = Math.min(k, l.ways.length - 1); C = l.ways[wi]; started = true; tip = ''; store.last = l.id; save(); score = [0, 0]; verdict = '';
   if (push) { try { history.replaceState(null, '', '#' + l.id); } catch (e) { location.hash = l.id; } }
-  if (!same) nav(); if (l === MINE) $('chips').innerHTML = '<span class="soft">Paste any Java answer from LeetCode. If it has no main method, one is added with sample input. Then read it in any of the four languages.</span>';
+  if (!same) nav(); if (l === MINE) $('chips').innerHTML = '<span class="soft">Paste an answer from LeetCode in Java, JavaScript, TypeScript or C#. The page finds the language and adds sample input if the code has none.</span>';
   $('title').textContent = l.title; $('mine').setAttribute('aria-pressed', l === MINE);
   $('big').innerHTML = C.time ? `<span>Time ${bigT(C)}${C.per ? ' ' + C.per : ''}</span><span>Space ${bigS(C)}</span>` : '';
-  $('solved').hidden = l === MINE; mark(); $('lc').hidden = !l.lc; if (l.lc) $('lc').href = `https://leetcode.com/problems/${l.lc}/`; showEdit(false); ladder(same); compile(); why();
+  $('solved').hidden = l === MINE; mark(); $('lc').hidden = !l.lc; if (l.lc) $('lc').href = `https://leetcode.com/problems/${l.lc}/`; showEdit(false); ladder(same); compile().then(() => { $('reset').hidden = store.edits[ekey(lang())] == null; }); why();
 }
 let started = false;
 function ladder(same) {
@@ -57,23 +67,30 @@ function ladder(same) {
   $('note').textContent = C.note || L.idea;
 }
 function mark() { const d = okId(L); $('solved').textContent = d ? '✓ Solved' : 'Mark as solved'; $('solved').setAttribute('aria-pressed', d); }
-function compile() {
-  rows = src.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] })); let lang = store.lang || 'java', warn = '';
-  try { cls = DSA.parse(src); idx = DSA.indexVars(cls); if (lang !== 'java') try { rows = DSA.translate(cls, lang); const b = lang === 'ts' && src === C.src && BANGS[L.id + '_' + wi]; if (b) rows = rows.map((x, i) => { let t = x.t; b.filter(q => q[0] === i).map(q => q[1]).sort((p, q) => q - p).forEach(p => { t = t.slice(0, p) + '!' + t.slice(p); }); return { ...x, t }; }); } catch (e) { warn = `This code cannot be shown in ${LANG[lang]} yet, so it is shown in Java. ${e.message}.`; lang = 'java'; cls = DSA.parse(src); }
-    $('memo').textContent = MEMO[lang]; $('memo').hidden = !MEMO[lang]; R = DSA.run(cls, { trace: true, maxSteps: 9000 }); } catch (e) { if (!(e instanceof DSA.Unsupported)) console.error(e); fail(e.message, e.line); lab(); return false; }
+async function compile(at) {
+  const my = ++job; let g = lang(), warn = ''; pick(); const own = native; stop();
+  if (src.ts == null) rows = src.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] }));
+  try {
+    if (own && g !== 'cs') { if (editing) $('run').textContent = 'Running…'; await DSA.js.need(); if (my !== job) return false; if (src.ts != null) { src = VENDOR.strip(src.ts); rows = src.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] })); } cls = null; const r = await DSA.js.run(src, g === 'ts'); if (my !== job) return false; R = r; idx = r.idx; }
+    else if (own) { cls = DSA.cs.parse(src); idx = DSA.indexVars(cls); R = DSA.run(cls, { ...OPT.cs, trace: true, maxSteps: 9000 }); }
+    else { cls = DSA.parse(src); idx = DSA.indexVars(cls); if (g !== 'java') try { rows = DSA.translate(cls, g); const b = g === 'ts' && src === C.src && BANGS[L.id + '_' + wi]; if (b) rows = rows.map((x, i) => { let t = x.t; b.filter(q => q[0] === i).map(q => q[1]).sort((p, q) => q - p).forEach(p => { t = t.slice(0, p) + '!' + t.slice(p); }); return { ...x, t }; }); } catch (e) { warn = `This code cannot be shown in ${LANG[g]} yet, so it is shown in Java. ${e.message}.`; g = 'java'; cls = DSA.parse(src); }
+      R = DSA.run(cls, { ...OPT[g], trace: true, maxSteps: 9000 }); }
+  } catch (e) { if (my !== job) return false; if (!(e instanceof DSA.Unsupported)) console.error(e); $('run').textContent = 'Run'; paint(); R = { steps: [], out: [] }; blank(); fail(e.message, e.line); lab(); return false; }
+  $('run').textContent = 'Run'; $('memo').textContent = MEMO[g]; $('code').setAttribute('aria-label', LANG[g] + ' code'); $('tip').hidden = !tip; $('tip').textContent = tip; tip = '';
   $('err').hidden = !warn; $('err').textContent = warn;
   if (R.error && R.error.type === 'unsupported') { fail(R.error.msg, R.error.line); }
-  else if (R.error && R.error.type === 'limit') { $('err').hidden = false; $('err').textContent = R.error.msg === 'steps' ? 'Stopped after 9,000 steps. Use a smaller input to see the end, or check for a loop that never finishes.' : 'Stopped: this input needs too much work or memory. Use a smaller one.'; }
-  if (!R.steps.length) { lab(); return false; }
-  paint(); S = 0; $('seek').max = R.steps.length - 1; asking = false; const f = R.steps.findIndex(s => s.kind === 'call' && s.frames.length > 1 && !s.frames[s.frames.length - 1].name.startsWith('new ')); go(Math.max(0, f)); lab(); return true;
+  else if (R.error && R.error.type === 'limit') { $('err').hidden = false; $('err').textContent = R.error.msg === 'steps' ? `Stopped after ${R.steps.length.toLocaleString('en-IN')} steps. Use a smaller input to see the end, or check for a loop that never finishes.` : R.error.msg === 'time' ? 'Stopped: the code ran for too long. Check for a loop that never finishes.' : 'Stopped: this input needs too much work or memory. Use a smaller one, or check for a loop that never finishes.'; }
+  if (!R.steps.length) { paint(); blank(); lab(); return false; }
+  paint(); S = 0; $('seek').max = R.steps.length - 1; asking = false; const f = R.steps.findIndex(s => s.kind === 'call' && s.frames.length > 1 && !s.frames[s.frames.length - 1].name.startsWith('new ')); go(at ?? Math.max(0, f)); lab(); return !(R.error && R.error.type === 'unsupported');
 }
+function blank() { S = 0; $('seek').max = 0; $('now').innerHTML = '<p>Nothing to show yet. Fix the message below, then press Run.</p>'; for (const i of ['read', 'stack', 'heap', 'out', 'wires']) $(i).innerHTML = ''; $('pos').textContent = '0 / 0'; for (const i of ['prev', 'first', 'next', 'last', 'over']) $(i).disabled = true; }
 function fail(m, line) { $('err').hidden = false; $('err').textContent = (line ? `Line ${line}: ` : '') + m + '.'; if (!editing) showEdit(true); }
 function showEdit(on) {
-  editing = on; $('ed').hidden = !on; $('code').hidden = on; $('run').hidden = !on; $('edit').textContent = on ? 'Cancel' : (store.lang || 'java') === 'java' ? 'Edit code' : 'Edit in Java'; $('copy').hidden = on; $('hint').hidden = on;
-  $('reset').hidden = !on && store.edits[ekey()] == null; if (on) $('ed').value = src;
+  editing = on; $('ed').hidden = !on; $('code').hidden = on; $('run').hidden = !on; $('edit').textContent = on ? 'Cancel' : 'Edit code'; $('copy').hidden = on; $('hint').hidden = on;
+  $('reset').hidden = store.edits[ekey(lang())] == null; if (on) { $('ed').value = rows.map(r => r.t).join('\n') + '\n'; $('ed').setAttribute('aria-label', LANG[lang()] + ' code editor'); }
 }
 /* ---- code panel ---- */
-const KW = /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(\d[\w.]*)\b|\b(static|public|private|final|class|int|long|double|boolean|char|void|new|return|if|else|for|while|do|break|continue|null|true|false|this|switch|case|default|throw|function|const|let|of|in|constructor|bool|string|number|foreach|using|private|out)\b/g;
+const KW = /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(\d[\w.]*)\b|\b(static|public|private|final|class|int|long|double|boolean|char|void|new|return|if|else|for|while|do|break|continue|null|true|false|this|switch|case|default|throw|function|const|let|of|in|constructor|bool|string|number|foreach|using|out|var|extends|super|interface|type|enum|import|readonly|yield|async|await|typeof|instanceof|try|catch|finally)\b/g;
 const hl = s => { let o = '', p = 0; s.replace(KW, (m, c, q, n, k, i) => { o += esc(s.slice(p, i)) + `<span class="${c ? 'cm' : q ? 'st' : n ? 'nu' : 'kw'}">${esc(m)}</span>`; p = i + m.length; }); return o + esc(s.slice(p)); };
 function paint() { $('code').innerHTML = rows.map((r, i) => `<div><i>${i + 1}</i><u></u><span>${hl(r.t) || ' '}</span></div>`).join(''); }
 
@@ -87,12 +104,12 @@ function pointers(name, st, len, only) {
 function cells(o, all, tch, pt = {}, lbl = i => i) {
   const M = 48, n = o.cells.length; return `<div class="cells">${o.cells.slice(0, M).map((c, i) => `<div class="cell ${tch[o.id + ':' + i] || ''}"><s>${lbl(i)}</s><b>${val(c, all)}</b>${pt[i] ? `<em>▲${esc(pt[i].join(' '))}</em>` : ''}</div>`).join('')}${n > M ? `<span class="nul">… ${n - M} more</span>` : ''}${n ? '' : '<span class="nul">no items</span>'}</div>`;
 }
-function nodeClass(t) { const c = cls && cls[t]; if (!c) return false; const has = x => x.name === t || (x.args || []).some(has); return c.fields.some(f => !f.isStatic && has(f.type)); }
+function nodeClass(t, o) { if (R.shape) { const h = R.shape[t], k = h && Object.keys(h.d); return !!h && (!o || t !== 'Object' || k.every(n => o.fields.some(f => f.n === n)) && (k.length > 0)); } const c = cls && cls[t]; if (!c) return false; const has = x => x.name === t || (x.args || []).some(has); return c.fields.some(f => !f.isStatic && has(f.type)); }
 function drawNodes(t, ns, all, st, tch) {
   const ids = new Set(ns.map(n => n.id)), E = [];
   for (const n of ns) for (const f of n.fields) { const x = f.v.k === 'ref' && all[f.v.id]; if (!x) continue; if (ids.has(x.id)) E.push([n.id, x.id, f.n]); else if (x.cells) x.cells.forEach((c, i) => c.k === 'ref' && ids.has(c.id) && E.push([n.id, c.id, x.cells.length === 26 ? String.fromCharCode(97 + i) : i])); else if (x.ents) x.ents.forEach(e => e.v.k === 'ref' && ids.has(e.v.id) && E.push([n.id, e.v.id, e.k.s])); }
   const back = l => /^(prev|parent|random)$/.test(l), kids = {}, inn = new Set(); for (const [a, b, l] of E) if (!back(l)) { (kids[a] = kids[a] || []).push([b, l]); inn.add(b); }
-  const tree = cls[t].fields.filter(f => f.type.name === t && !back(f.name)).length > 1 || cls[t].fields.some(f => f.type.args.length || f.type.dims);
+  const tree = R.shape ? Object.keys(R.shape[t].d).filter(k => !back(k)).length > 1 || !!R.shape[t].c : cls[t].fields.filter(f => f.type.name === t && !back(f.name)).length > 1 || cls[t].fields.some(f => f.type.args.length || f.type.dims);
   const P = {}, W = 74; let x = 0, H = 1;
   if (tree) { const seen = new Set(), go = (id, d) => { if (seen.has(id)) return; seen.add(id); H = Math.max(H, d + 1); const k = kids[id] || [], lr = k.some(c => c[1] === 'left' || c[1] === 'right'); if (lr) { const l = k.find(c => c[1] === 'left'), r = k.find(c => c[1] === 'right'); if (l) go(l[0], d + 1); P[id] = [x++, d]; if (r) go(r[0], d + 1); } else { const s = x; k.forEach(c => go(c[0], d + 1)); if (x === s) x++; const kp = k.map(c => P[c[0]]).filter(q => q && q[1] === d + 1); P[id] = [kp.length ? (kp[0][0] + kp[kp.length - 1][0]) / 2 : s, d]; } }; ns.forEach(n => inn.has(n.id) || go(n.id, 0)); ns.forEach(n => P[n.id] || go(n.id, 0)); }
   else ns.forEach(n => P[n.id] = [x++, 0]);
@@ -102,22 +119,23 @@ function drawNodes(t, ns, all, st, tch) {
   const w = Math.max(1, x) * W + 10, h = 42 + (H - 1) * 78 + 72;
   return `<div class="draw"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t)} objects and their links"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>${lines}${ns.map(n => { const p = n.fields.filter(q => !['ref', 'null', 'boolean', 'unset'].includes(q.v.k)).slice(0, 2).map(q => q.v.s).join(':'); const flag = n.fields.find(q => q.v.k === 'boolean' && q.v.s === 'true'); return `<g opacity="${n.dead ? .4 : 1}"><rect x="${X(n.id) - 23}" y="${Y(n.id) - 17}" width="46" height="34" rx="6" fill="${tch['w' + n.id] ? '#8a2c02' : '#1d1f22'}" stroke="${col(n.id)}" stroke-width="${flag ? 5 : 2}"/><text x="${X(n.id)}" y="${Y(n.id) + 5}">${esc(p || (flag ? '✓' : '·'))}</text>${vars[n.id] ? `<text x="${X(n.id)}" y="${Y(n.id) - 23}" style="fill:#ff9466;font-size:13px">${esc(vars[n.id].join(','))}</text>` : ''}</g>`; }).join('')}</svg></div>`;
 }
+const isArr = o => o.kind === 'arr' || !!o.js;
 function heapHtml(st) {
   const all = {}, tch = {}; st.heap.forEach(o => all[o.id] = o); for (const t of st.touch) { const k = t.id + ':' + t.i; if (tch[k] !== 'w') tch[k] = t.w ? 'w' : 'r'; if (t.w) tch['w' + t.id] = 1; }
   const f = st.frames[st.frames.length - 1], names = {}; if (f) for (const v of f.vars) if (v.v.k === 'ref') (names[v.v.id] = names[v.v.id] || []).push(v.n); let html = '';
   if (f) for (const v of f.vars) if (v.v.k === 'str' && idx[f.m]?.[v.n] && v.v.s.length) html += `<div class="ob" style="--c:#a2a8b0"><header>${esc(v.n)} <span>String, ${v.v.s.length} characters</span></header>${cells({ id: 0, cells: [...v.v.s].map(s => ({ k: 'x', s })) }, all, {}, pointers(v.n, st, v.v.s.length, true))}</div>`;
   const inner = new Set(), nodes = {};
-  for (const o of st.heap) { if (o.cells && o.kind === 'arr') { const k = o.cells.filter(c => c.k === 'ref'); if (k.length && k.every(c => all[c.id]?.kind === 'arr')) { o.rows = 1; k.forEach(c => inner.add(c.id)); } } if (o.kind === 'obj' && nodeClass(o.title)) (nodes[o.title] = nodes[o.title] || []).push(o); }
+  for (const o of st.heap) { if (o.cells && isArr(o)) { const k = o.cells.filter(c => c.k === 'ref'); if (k.length && k.every(c => all[c.id] && isArr(all[c.id]))) { o.rows = 1; k.forEach(c => inner.add(c.id)); } } if (o.kind === 'obj' && nodeClass(o.title, o)) (nodes[o.title] = nodes[o.title] || []).push(o); }
   for (const t in nodes) if (nodes[t].length <= 60) html += drawNodes(t, nodes[t], all, st, tch);
-  const one = st.heap.filter(o => o.kind === 'arr').length === 1; let shown = 0;
+  const one = st.heap.filter(isArr).length === 1; let shown = 0;
   for (const o of st.heap) {
     if (inner.has(o.id) && !(names[o.id] && !st.heap.some(p => p.rows && !p.dead && p.cells.some(c => c.id === o.id)))) continue; if (++shown > 40) continue;
     const nm = names[o.id]; let b = '', info = `${o.size} bytes`;
-    if (o.kind === 'arr') { if (o.rows) b = o.cells.map((c, i) => c.k === 'ref' ? `<div class="row"><span class="ad" style="--c:${col(c.id)}">[${i}]</span>${cells(all[c.id], all, tch, nm ? pointers(nm[0] + '[]', st, all[c.id].cells.length) : {})}</div>` : `<div class="nul">[${i}] null</div>`).join(''); else b = cells(o, all, tch, nm ? nm.reduce((p, n) => Object.assign(p, pointers(n, st, o.cells.length, one)), {}) : {}); }
+    if (isArr(o)) { if (o.cap > o.cells.length) info += `, ${o.cells.length} of ${o.cap} slots used`; if (o.rows) b = o.cells.map((c, i) => c.k === 'ref' ? `<div class="row"><span class="ad" style="--c:${col(c.id)}">[${i}]</span>${cells(all[c.id], all, tch, nm ? pointers(nm[0] + '[]', st, all[c.id].cells.length) : {})}</div>` : `<div class="nul">[${i}] null</div>`).join(''); else b = cells(o, all, tch, nm ? nm.reduce((p, n) => Object.assign(p, pointers(n, st, o.cells.length, one)), {}) : {}); }
     else if (o.kind === 'obj') b = `<div class="fds">${o.fields.map(q => `<span class="fd ${tch[o.id + ':' + q.n] || ''}"><small>${esc(q.n)}</small> ${val(q.v, all)}</span>`).join('') || '<span class="nul">no fields</span>'}</div>`;
-    else if (o.ents) { const G = new Map(); o.ents.forEach(e => { const k = e.b == null || o.mt === 'tree' ? e.ks : e.b; if (!G.has(k)) G.set(k, []); G.get(k).push(e); }); info += o.mt === 'tree' ? `, ${o.ents.length} sorted` : o.cap ? `, ${o.ents.length} in ${o.cap} buckets` : ', no table yet'; b = `<div class="fds">${[...G].slice(0, 40).map(([k, es]) => `<span class="fd ${es.map(e => tch[o.id + ':' + e.ks]).find(Boolean) || ''}">${o.mt === 'tree' ? '' : `<small>bucket ${k}:</small> `}${es.map(e => o.isSet ? val(e.k, all) : `${val(e.k, all)} → ${val(e.v, all)}`).join(', then ')}</span>`).join('') || '<span class="nul">empty</span>'}</div>`; }
+    else if (o.ents) { const G = new Map(); o.ents.forEach(e => { const k = o.mt === 'tree' || e.lab == null ? e.ks : e.lab; if (!G.has(k)) G.set(k, []); G.get(k).push(e); }); info += o.mt === 'tree' ? `, ${o.ents.length} sorted` : o.cap ? `, ${o.ents.length} in ${o.cap} ${o.unit || 'buckets'}` : ', no table yet'; b = `<div class="fds">${[...G].slice(0, 40).map(([k, es]) => `<span class="fd ${es.map(e => tch[o.id + ':' + e.ks]).find(Boolean) || ''}">${o.mt === 'tree' ? '' : `<small>${k}:</small> `}${es.map(e => o.isSet ? val(e.k, all) : `${val(e.k, all)} → ${val(e.v, all)}`).join(', then ')}</span>`).join('') || '<span class="nul">empty</span>'}</div>`; }
     else if (o.kind === 'sb') { info += `, length ${o.s.length}`; b = `<div class="fds"><span class="fd">${esc(JSON.stringify(o.s))}</span></div>`; }
-    else { const n = o.cells.length; info += o.cap ? `, ${n} of ${o.cap} slots used` : ''; b = cells(o, all, tch, nm ? nm.reduce((p, q) => Object.assign(p, pointers(q, st, n)), {}) : {}, i => o.kind === 'stack' ? (i === n - 1 ? 'top' : i) : o.kind === 'deque' ? (i === 0 ? 'front' : i === n - 1 ? 'back' : '·') : i); if (o.kind === 'pq' && n > 1) { for (let i = 0, w = 1; i < n && i < 31; i += w, w *= 2) b += `<div class="lv">${o.cells.slice(i, i + w).map(c => `<span>${val(c, all)}</span>`).join('')}</div>`; } }
+    else { const n = o.cells.length; info += o.cap ? `, ${n} of ${o.cap} slots used` : ''; b = cells(o, all, tch, nm ? nm.reduce((p, q) => Object.assign(p, pointers(q, st, n)), {}) : {}, i => o.kind === 'stack' ? (i === n - 1 ? 'top' : i) : o.kind === 'deque' ? (i === 0 ? 'front' : i === n - 1 ? 'back' : '·') : i); if (o.kind === 'pq' && n > 1) { for (let i = 0, w = 1, q = R.model === 'net' ? 4 : 2; i < n && i < 31; i += w, w *= q) b += `<div class="lv">${o.cells.slice(i, i + w).map(c => `<span>${val(c, all)}</span>`).join('')}</div>`; } }
     html += `<div class="ob${o.dead ? ' dead' : ''}" id="o${o.id}" style="--c:${col(o.id)}"><header>${nm ? esc(nm.join(', ')) + ' ' : ''}<span>${esc(o.title)}</span><span class="ad">${hex(o.addr)}</span><span>${o.dead ? 'garbage, ' : ''}${info}</span></header>${b}</div>`;
   }
   if (shown > 40) html += `<p class="nul">… ${shown - 40} more objects</p>`; if (st.collected) html += `<p class="nul">${st.collected} older garbage objects already collected</p>`; return html || '<p class="nul">Empty. Nothing has been created with “new” yet.</p>';
@@ -125,7 +143,7 @@ function heapHtml(st) {
 function stackHtml(st) {
   const ln = n => { const i = rows.findIndex(r => r.l.includes(n)); return i < 0 ? '' : `line ${i + 1}`; };
   const all = {}; st.heap.forEach(o => all[o.id] = o); const F = [...st.frames].reverse(), M = 7, w = new Set(st.wrote);
-  return F.slice(0, M).map((f, i) => { const d = F.length - 1 - i; return `<div class="fr${i ? '' : ' cur'}"><header>${esc(f.name)}<span>${ln(f.line)}</span></header>${f.self ? `<div class="v"><span>this</span><span>${val(f.self, all)}</span></div>` : ''}${f.vars.filter(v => !(v.n === 'args' && f.m === 'main')).map(v => `<div class="v${w.has(d + ':' + v.n) ? ' new' : ''}"><span>${esc(v.n)} <small>${esc(v.t.replace(/<.*>/, ''))}</small></span><span>${val(v.v, all)}</span></div>`).join('')}${f.ret ? `<div class="v new"><span>returns</span><span>${val(f.ret, all)}</span></div>` : ''}</div>`; }).join('') + (F.length > M ? `<p class="nul">… ${F.length - M} more frames below</p>` : '') + (st.statics.length ? `<div class="fr"><header>static fields<span>shared</span></header>${st.statics.map(v => `<div class="v"><span>${esc(v.n)}</span><span>${val(v.v, all)}</span></div>`).join('')}</div>` : '');
+  return F.slice(0, M).map((f, i) => { const d = F.length - 1 - i; return `<div class="fr${i ? '' : ' cur'}"><header>${esc(f.name)}<span>${ln(f.line)}</span></header>${f.self ? `<div class="v"><span>this</span><span>${val(f.self, all)}</span></div>` : ''}${f.vars.filter(v => !(v.n === 'args' && /^main$/i.test(f.m))).map(v => `<div class="v${w.has(d + ':' + v.n) ? ' new' : ''}"><span>${esc(v.n)} <small>${esc(v.t.replace(/<.*>/, ''))}</small></span><span>${val(v.v, all)}</span></div>`).join('')}${f.ret ? `<div class="v new"><span>returns</span><span>${val(f.ret, all)}</span></div>` : ''}</div>`; }).join('') + (F.length > M ? `<p class="nul">… ${F.length - M} more frames below</p>` : '') + (st.statics.length ? `<div class="fr"><header>static fields<span>shared</span></header>${st.statics.map(v => `<div class="v"><span>${esc(v.n)}</span><span>${val(v.v, all)}</span></div>`).join('')}</div>` : '');
 }
 function wires() {
   const s = $('stage').getBoundingClientRect(); let h = '';
@@ -152,24 +170,24 @@ function fwd() {
   go(S + 1); if (S === R.steps.length - 1) stop();
 }
 function stop() { clearInterval(timer); timer = 0; $('play').textContent = 'Play'; }
-function play() { if (timer) return stop(); if (S >= R.steps.length - 1) go(0); $('play').textContent = 'Pause'; timer = setInterval(fwd, +$('speed').value); }
-function over() { const d = R.steps[S].frames.length; let i = S + 1; while (i < R.steps.length - 1 && R.steps[i].frames.length >= d) i++; go(i); }
+function play() { if (timer) return stop(); if (!R.steps.length) return; if (S >= R.steps.length - 1) go(0); $('play').textContent = 'Pause'; timer = setInterval(fwd, +$('speed').value); }
+function over() { if (!R.steps[S]) return; const d = R.steps[S].frames.length; let i = S + 1; while (i < R.steps.length - 1 && R.steps[i].frames.length >= d) i++; go(i); }
 
 /* ---- growth lab ---- */
 const WIDE = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
 const fit2 = (t, P) => { const f = DSA.fitTo(t, P); if (t !== '2ⁿ') return f; const g = DSA.fitTo('1.6ⁿ', P); return g.err < f.err * .7 ? g : f; };
 /* the same problem, every solution, one input size */
 function bars(id) {
-  if (L.ways.length < 2) return; const n = Math.min(64, ...L.ways.map(w => w.ns[w.ns.length - 1])); const v = L.ways.map(w => { const r = DSA.run(DSA.withMain(DSA.parse(w.src), w.bench), { N: n, maxDepth: 1000 }); return r.ok ? r.opsUsed : 0; }), m = Math.max(...v); if (id !== C) return;
+  if (L.ways.length < 2) return; const n = Math.min(64, ...L.ways.map(w => w.ns[w.ns.length - 1])); const v = L.ways.map(w => { const r = DSA.run(DSA.withMain(DSA.parse(w.src), w.bench), { model: 'java', N: n, maxDepth: 1000 }); return r.ok ? r.opsUsed : 0; }), m = Math.max(...v); if (id !== C) return;
   $('bars').innerHTML = `<h3>All solutions at n = ${n}, in steps of work</h3>` + L.ways.map((w, i) => `<div class="${i === wi ? 'on' : ''}"><span>${esc(w.name)}</span><i style="width:${Math.max(.6, v[i] / m * 100)}%"></i><span>${v[i].toLocaleString('en-IN')}</span></div>`).join('') + '<p class="soft">Each solution gets an input that is hard for it, so compare the scale, not the exact counts.</p>';
 }
 function lab() {
-  clearTimeout(labT); const id = C; $('charts').innerHTML = ''; $('bars').innerHTML = ''; const own = L === MINE || (store.edits[ekey()] != null && src !== C.src);
-  if (own && !/\bN\b/.test(src)) { $('labp').innerHTML = 'To measure your own code, use <code>N</code> as the input size in main. For example: <code>int[] a = new int[N];</code> then press Run. The page runs it at many sizes and tells you which growth curve it matches. The last method that main calls is the one measured.'; return; }
-  if (!cls) return; $('labp').textContent = 'Running the code at several sizes…';
-  labT = setTimeout(() => {
-    const pts = [], t0 = performance.now(); let c2; try { c2 = own ? cls : DSA.withMain(cls, C.bench); } catch (e) { return; }
-    for (const n of own ? WIDE : C.ns) { const r = DSA.run(c2, { N: n, maxDepth: 1000, maxOps: own ? 4e5 : 1.5e6 }); if (!r.ok) { if (r.error.type !== 'limit' && !pts.length) { $('labp').textContent = `Could not measure at N = ${n}: ${r.error.msg}.`; return; } break; } pts.push({ n, t: r.opsUsed, s: r.extra }); if (own && (r.opsUsed > 1.5e5 || performance.now() - t0 > 700)) break; }
+  clearTimeout(labT); const id = C, my = job, g = lang(), nat = native; $('charts').innerHTML = ''; $('bars').innerHTML = ''; const own = L === MINE || nat || (store.edits[ekey()] != null && src !== C.src);
+  if (own && !/\bN\b/.test(src)) { $('labp').innerHTML = `To measure your own code, use <code>N</code> as the input size where you call it. For example: <code>${{ java: 'int[] a = new int[N];', cs: 'int[] a = new int[N];', js: 'const a = Array.from({ length: N }, (_, i) => i);', ts: 'const a = Array.from({ length: N }, (_, i) => i);' }[g]}</code> Then press Run. The page runs it at many sizes and tells you which growth curve it matches. The last call from the ${g === 'js' || g === 'ts' ? 'top level' : 'main method'} is the one measured.`; return; }
+  if (!cls && !(nat && g !== 'cs')) return; $('labp').textContent = 'Running the code at several sizes…';
+  labT = setTimeout(async () => {
+    const pts = [], t0 = performance.now(), js = nat && g !== 'cs'; let c2; try { c2 = js ? null : own ? cls : DSA.withMain(cls, C.bench); } catch (e) { return; }
+    for (const n of own ? WIDE : C.ns) { let r; try { r = js ? await DSA.js.measure(src, g === 'ts', n) : DSA.run(c2, { ...OPT[g], N: n, maxDepth: 1000, maxOps: own ? 4e5 : 1.5e6 }); } catch (e) { return; } if (my !== job) return; if (!r.ok) { if (r.error.type !== 'limit' && !pts.length) { $('labp').textContent = `Could not measure at N = ${n}: ${r.error.msg}.`; return; } break; } pts.push({ n, t: r.opsUsed, s: r.extra }); if (own && (r.opsUsed > 1.5e5 || performance.now() - t0 > (js ? 2500 : 700))) break; }
     if (id !== C) return; if (pts.length < 4) { $('labp').textContent = 'The work grows too fast to measure at four sizes. That is usually O(2ⁿ) or O(n!).'; return; }
     const T = pts.map(p => ({ n: p.n, y: p.t })), M = pts.map(p => ({ n: p.n, y: p.s })), a = own || C.fit ? DSA.bestFit(T) : fit2(C.labT || C.time, T), b = own || C.fit ? DSA.bestFit(M) : DSA.fitTo(C.lab || C.space, M);
     $('labp').textContent = own ? `Your code ran at ${pts.length} sizes. Closest match: time O(${a.name}), extra space O(${b.name}). This is a measurement for this input, not a proof. A different input can be worse.` : `The code just ran at ${pts.length} input sizes, using a hard case. Dots are counted, not theoretical. ${C.fit ? 'The line is the closest curve for this range, so it can differ from the formal limit.' : `The line is the O(${a.name}) curve.`}`;
@@ -190,17 +208,21 @@ function why() {
   $('why').innerHTML = `<h2>${esc(C.name)}: why it works and what it costs</h2><div class="cols" style="margin-top:16px">${c('The idea', main ? L.idea : C.note)}${main || C.timeNote ? c(`Time: ${bigT(C)}`, pre(C.timeNote, main ? L.why : '')) : c(`Time: ${bigT(C)}`, GROW[C.time])}${main || C.spaceNote ? c(`Space: ${bigS(C)}`, pre(C.spaceNote, main ? L.mem : '')) : c(`Space: ${bigS(C)}`, ROOM[C.space])}${main ? c('Common mistake', L.trap) : ''}${nw ? `<div><h3>Next solution</h3><button data-w="${wi + 1}">${esc(nw.name)}, ${bigT(nw)}</button></div>` : ''}${L.practice ? `<div><h3>Practise next</h3><p>${L.practice.map(esc).join(', ')}</p></div>` : ''}${!nw && nx ? `<div><h3>Next problem</h3><button data-l="${nx.id}">${esc(nx.title)}</button></div>` : ''}${v ? `<div><h3>Compare</h3><button data-l="${v.id}">${esc(v.title)}</button></div>` : ''}</div><div class="real"><h2>Where this runs in real life</h2><div class="cols">${L.real.map(r => c(esc(r[0]), r[1])).join('')}</div></div>`;
 }
 /* ---- events ---- */
-addEventListener('click', e => { const b = e.target.closest('button'), r = e.target.closest('.ref'); if (r) { const t = $('o' + r.dataset.r); if (t) t.scrollIntoView({ block: 'nearest' }); } if (!b) return; if (b.dataset.l) { $('find').value = ''; open(byId(b.dataset.l), 1); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.c || b.dataset.g) { $('find').value = ''; nav(b.dataset.c || +b.dataset.g); } if (b.dataset.w) { open(L, 0, +b.dataset.w); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.g2) { const k = b.dataset.g2; store.lang = k; save(); langs(); const at = S; showEdit(false); if (compile()) go(at); } if (b.dataset.a) { const n = R.steps[S + 1], ok = String(n.cond) === b.dataset.a; score[1]++; if (ok) score[0]++; verdict = ok ? 'Correct.' : `Not this time. It is ${n.cond}.`; go(S + 1); $('next').focus({ preventScroll: true }); } });
+addEventListener('click', e => { const b = e.target.closest('button'), r = e.target.closest('.ref'); if (r) { const t = $('o' + r.dataset.r); if (t) t.scrollIntoView({ block: 'nearest' }); } if (!b) return; if (b.dataset.l) { $('find').value = ''; open(byId(b.dataset.l), 1); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.c || b.dataset.g) { $('find').value = ''; nav(b.dataset.c || +b.dataset.g); } if (b.dataset.w) { open(L, 0, +b.dataset.w); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.g2) { const k = b.dataset.g2, was = editing && $('ed').value.trim() === '', at = native || store.edits[ekey(k)] != null ? undefined : S; store.lang = k; save(); langs(); $('err').hidden = true; showEdit(false); compile(at).then(() => { $('reset').hidden = store.edits[ekey(k)] == null; if (was) $('edit').click(); }); } if (b.dataset.a) { const n = R.steps[S + 1], ok = String(n.cond) === b.dataset.a; score[1]++; if (ok) score[0]++; verdict = ok ? 'Correct.' : `Not this time. It is ${n.cond}.`; go(S + 1); $('next').focus({ preventScroll: true }); } });
 $('mode').onclick = () => { store.mode = store.mode === 'growth' ? 'road' : 'growth'; save(); nav(); };
 $('find').oninput = () => nav();
 $('solved').onclick = () => { store.done = okId(L) ? store.done.filter(i => i !== L.id) : [...store.done, L.id]; save(); mark(); nav(); };
-$('mine').onclick = () => { open(MINE, 1); showEdit(true); };
+$('mine').onclick = () => { open(MINE, 1); showEdit(true); $('ed').select(); };
 $('edit').onclick = () => { stop(); $('err').hidden = true; showEdit(!editing); };
 const langs = () => { $('langs').innerHTML = Object.entries(LANG).map(([k, t]) => `<button data-g2="${k}" aria-pressed="${k === (store.lang || 'java')}">${t}</button>`).join(''); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(rows.map(r => r.t).join('\n') + '\n'); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Could not copy'; } setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
-const runEd = () => { let s = $('ed').value; try { s = DSA.addMain(s); } catch (e) { fail(e.message, e.line); return; } src = s; store.edits[ekey()] = s; delete store.draft; save(); $('ed').value = s; if (compile()) { if (!R.error || R.error.type !== 'unsupported') showEdit(false); } };
-$('run').onclick = runEd; $('reset').onclick = () => { delete store.edits[ekey()]; save(); open(L, 0, wi); };
-$('ed').oninput = () => { store.draft = [ekey(), $('ed').value]; save(); };
+const runEd = async () => {
+  let s = $('ed').value; const was = lang(), g = detect(s); tip = ''; if (g !== was) { store.lang = g; langs(); tip = `This looks like ${LANG[g]}, so it runs in the ${LANG[g]} tab.`; }
+  try { if (g === 'java') s = DSA.addMain(s); else if (g === 'cs') s = DSA.cs.prepare(s); else { $('run').textContent = 'Running…'; await DSA.js.need(); s = DSA.js.prepare(s, g === 'ts'); } } catch (e) { $('run').textContent = 'Run'; if (!(e instanceof DSA.Unsupported)) console.error(e); fail(e.message, e.line); return; }
+  store.edits[ekey(g)] = s; delete store.draft; save(); $('ed').value = s; if (await compile()) showEdit(false);
+};
+$('run').onclick = runEd; $('reset').onclick = () => { delete store.edits[ekey(lang())]; if (L === MINE) for (const q of ['js', 'ts']) if (/[jt]s/.test(lang())) delete store.edits[ekey(q)]; delete store.draft; save(); open(L, 0, wi); };
+$('ed').oninput = () => { store.draft = [ekey(lang()), $('ed').value]; save(); };
 $('ed').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runEd(); } };
 $('next').onclick = () => { stop(); fwd(); }; $('prev').onclick = () => { stop(); go(S - 1); }; $('first').onclick = () => { stop(); go(0); }; $('last').onclick = () => { stop(); go(R.steps.length - 1); }; $('play').onclick = play; $('over').onclick = () => { stop(); over(); };
 $('seek').oninput = e => { stop(); go(+e.target.value); }; $('speed').onchange = () => { if (timer) { stop(); play(); } };
@@ -210,5 +232,5 @@ const ro = new ResizeObserver(() => { wires(); charts(); }); ro.observe($('stage
 addEventListener('hashchange', () => { const l = byId(location.hash.slice(1)); if (l && l !== L) open(l); });
 if (document.fonts) document.fonts.ready.then(wires);
 langs(); const d0 = store.draft; open(byId(location.hash.slice(1)) || byId(store.last) || byId('contains-duplicate'));
-if (d0 && d0[0] === ekey() && d0[1] !== src) { showEdit(true); $('ed').value = d0[1]; }
+if (d0 && d0[0] === ekey(lang()) && d0[1].trim() !== rows.map(r => r.t).join('\n').trim()) { showEdit(true); $('ed').value = d0[1]; }
 }
