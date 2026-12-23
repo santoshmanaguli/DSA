@@ -43,7 +43,7 @@ main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
 .bench{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,12fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;height:clamp(490px,calc(100dvh - 262px),1000px)}
 .codebox{background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}.bar button{min-height:36px;padding:0 11px}.langs{display:flex;margin-right:auto}.langs button{border:0;background:none;color:var(--soft);border-radius:7px;padding:0 8px}.langs [aria-pressed=true]{background:var(--tint);color:var(--ink);font-weight:600}#run{background:var(--pick);color:var(--onpick);border-color:transparent;font-weight:600}
-#code{overflow:auto;flex:1;font-size:13.5px;line-height:1.7;padding:8px 0;scrollbar-width:thin}
+#code{position:relative;overflow:auto;flex:1;font-size:13.5px;line-height:1.7;padding:8px 0;scrollbar-width:thin}
 #code div{display:flex;width:max-content;min-width:100%;padding-right:16px}#code i{flex:none;width:36px;text-align:right;color:var(--soft);font-style:normal;padding-right:6px;font-size:13px}
 #code u{flex:none;width:46px;text-decoration:none;font-size:13px;color:var(--soft);padding-right:7px;text-align:right;margin-right:9px;background:linear-gradient(var(--tint),var(--tint)) right/var(--h,0%) 100% no-repeat}
 #code span{white-space:pre}#code .on{background:var(--nowbg);box-shadow:inset 5px 0 var(--now)}#code .wait{background:var(--tint)}
