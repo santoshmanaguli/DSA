@@ -315,7 +315,7 @@ class VM {
     this.statics = {};
   }
   /* memory */
-  alloc(o) { o.id = ++this.oid; o.addr = this.next; o.size = this.sizeOf(o); o.ver = 0; this.next += Math.max(16, o.size); this.heap.push(o); this.total += o.size; if (this.heap.length > 60000) throw new Limit('memory'); return R(o); }
+  alloc(o) { o.id = ++this.oid; o.addr = this.next; o.size = this.sizeOf(o); o.ver = 0; this.next += o.kind === 'arr' || o.kind === 'obj' ? Math.max(16, o.size) : Math.max(4096, o.size); /* room to grow, so blocks never overlap */ this.heap.push(o); this.total += o.size; if (this.heap.length > 60000) throw new Limit('memory'); return R(o); }
   sizeOf(o) {
     if (this.model === 'v8') switch (o.kind) {
       case 'arr': return v8arr(o.d.length); case 'obj': return 24 + 8 * o.cls.fields.filter(f => !f.isStatic).length;
