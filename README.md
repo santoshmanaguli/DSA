@@ -19,5 +19,6 @@ It is a static site with no build step. Open it with any static server, for exam
 | `jsengine.js` | Runs pasted JavaScript and TypeScript in a Web Worker and records memory |
 | `vendor.js` | acorn and sucrase (both MIT), bundled. Loaded only for pasted JavaScript and TypeScript |
 | `app.js` | The page: code panel, memory drawing, growth lab, quiz |
+| `sans.woff2`, `mono.woff2` | Schibsted Grotesk and JetBrains Mono (both SIL Open Font License) |
 
 Addresses are simulated. Object sizes follow a 64-bit HotSpot JVM, Node.js 22 (64-bit V8) and 64-bit .NET 8.
