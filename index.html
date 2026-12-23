@@ -49,7 +49,10 @@ main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
 #code u{flex:none;width:46px;text-decoration:none;font-size:13px;color:var(--soft);padding-right:7px;text-align:right;margin-right:9px;background:linear-gradient(var(--tint),var(--tint)) right/var(--h,0%) 100% no-repeat}
 #code span{white-space:pre}#code .on{background:var(--nowbg);box-shadow:inset 5px 0 var(--now)}#code .wait{background:var(--tint)}
 .kw{color:light-dark(#5a35b8,#c3adff)}.st{color:light-dark(#0b6b47,#83dcb2)}.nu{color:light-dark(#a8380c,#ffb28f)}.cm{color:var(--soft)}
-#ed{width:100%;min-height:200px;flex:1;border:0;background:transparent;color:inherit;font:15px/1.6 var(--mono);padding:12px 16px;resize:none;tab-size:4;white-space:pre;overflow:auto}#ed:focus-visible{outline-offset:-3px}
+#edw{position:relative;flex:1;overflow:auto;scrollbar-width:thin;scroll-padding:30px}#edw:focus-within{box-shadow:inset 0 0 0 2px var(--pick);border-radius:0 0 12px 12px}
+#edbg{counter-reset:l;padding:8px 0 40px;width:max-content;min-width:100%}#edbg,#ed{font:13.5px/23px var(--mono);tab-size:4;letter-spacing:0}#edbg div{display:flex;height:23px;padding-right:30px}#edbg i,#edbg u{flex:none;text-align:right;color:var(--soft);font-style:normal;font-size:13px;text-decoration:none}#edbg i{width:36px;padding-right:6px}#edbg i::before{counter-increment:l;content:counter(l)}#edbg u{width:46px;padding-right:7px;margin-right:9px;background:linear-gradient(var(--tint),var(--tint)) right/var(--h,0%) 100% no-repeat}#edbg span{white-space:pre}#edbg .on{background:var(--nowbg);box-shadow:inset 5px 0 var(--now)}
+#ed{position:absolute;top:0;left:91px;min-width:calc(100% - 91px);margin:0;padding:8px 0 40px;border:0;background:none;color:transparent;caret-color:var(--ink);resize:none;overflow:hidden;white-space:pre;outline:0;border-radius:0}#ed::selection{background:color-mix(in srgb,var(--pick) 30%,transparent)}
+#perf{display:flex;flex-wrap:wrap;gap:2px 18px;padding:9px 14px;border-top:1px solid var(--line);font-size:14.5px;color:var(--soft)}#perf b{color:var(--ink);font-weight:600}#perf small{font-size:13.5px}#perfo:empty{display:none}.stage.old #mem{opacity:.5}
 .err{background:light-dark(#ffe0e0,#5a1c28);padding:9px 14px;font-size:15px;overflow-wrap:anywhere}.err.tip{background:var(--tint)}
 .now{background:var(--nowbg);border:1px solid light-dark(#f0d08a,#75602a);border-radius:14px;padding:12px 16px;height:178px;overflow:auto;display:grid;align-content:start;gap:4px;overflow-wrap:anywhere;scrollbar-width:thin}.now p{line-height:1.42}.now .m{font-size:13px;color:light-dark(#5f5230,#e2cf9f)}.now b{font-weight:700}.now button{margin:4px 8px 0 0;background:var(--pick);color:var(--onpick);border:0;font-weight:600;min-width:86px}
 
@@ -96,7 +99,7 @@ body{grid-template-columns:minmax(0,1fr)}main{padding:0 18px}
 }
 @media(max-width:860px){
 main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 11px}.do{gap:10px}#menu{order:-2}.do{order:-1}.head h2{flex-basis:100%}
-.steps{margin-inline:-14px;padding-inline:14px}.bench{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none}.stage{grid-row:auto;grid-column:auto}#code{max-height:264px}.editing #code,.editing .codebox{max-height:none}#ed{min-height:340px;font-size:16px}.now{height:146px;padding:10px 14px}#mem{overflow:visible}.under .out{max-height:none}
+.steps{margin-inline:-14px;padding-inline:14px}.bench{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none}.stage{grid-row:auto;grid-column:auto}#code{max-height:264px}.editing #code,.editing .codebox{max-height:none}#edw{height:340px;flex:none}#edbg,#ed{font-size:16px}.now{height:146px;padding:10px 14px}#mem{overflow:visible}.under .out{max-height:none}
 .ctl{flex-wrap:wrap;gap:6px;padding-top:4px;margin-inline:-14px;padding-inline:14px;border-top:1px solid var(--line)}#seek{order:-2;flex:1 1 calc(100% - 200px);margin:0}.ck{order:-1}#pos{min-width:76px;text-align:right}#pos{order:-1}#first,#last,#speed{display:none}.ctl button{padding:0 12px;min-width:0}#next,#play{flex:1}.ck{font-size:15px}}
 @media(max-width:560px){.mem{grid-template-columns:minmax(0,1fr);gap:16px;padding:12px}#stk{position:static}.read{padding:10px 12px;gap:2px 18px}.langs{flex:1 0 100%;justify-content:space-between}.langs button{padding:0 9px}#bars div{grid-template-columns:minmax(0,118px) minmax(0,1fr) auto;font-size:14px}.lim div{grid-template-columns:92px minmax(0,1fr) auto;padding-inline:6px}}
 </style>
@@ -104,7 +107,7 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 <body>
 <aside id="side" aria-label="Problems">
   <div class="brand"><h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2b3570"/><path d="M6 8h8v4H6zM6 20h8v4H6zM18 8h8v16h-8z" fill="#a9b3ff"/><path d="M6 14h8v4H6z" fill="#ffbe3d"/></svg>DSA lab<button id="shut">Close</button></h1>
-  <button id="mine">Paste my own code</button>
+  <button id="mine">Write my own code</button>
   <input id="find" type="search" placeholder="Find a problem" aria-label="Find a problem">
   <div class="seg" id="mode" role="group" aria-label="Order of problems"><button data-m="road">Roadmap</button><button data-m="growth">Big O</button></div></div>
   <nav id="list" aria-label="Problem list"></nav>
@@ -117,11 +120,12 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
   <div class="steps" id="steps" role="group" aria-label="Solutions, slowest first"></div><p id="note"></p>
   <div class="bench" id="bench">
     <div class="codebox">
-      <div class="bar"><div class="langs" id="langs" role="group" aria-label="Language"></div><button id="run" hidden>Run</button><button id="edit">Edit</button><button id="reset" hidden>Reset</button><button id="copy">Copy</button></div>
+      <div class="bar"><div class="langs" id="langs" role="group" aria-label="Language"></div><button id="run" hidden>Done</button><button id="edit">Edit</button><button id="reset" hidden>Reset</button><button id="copy">Copy</button></div>
       <p class="err" id="err" role="alert" hidden></p>
       <p class="err tip" id="tip" hidden></p>
       <div id="code" class="m" tabindex="0" aria-label="Java code"></div>
-      <textarea id="ed" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Java code editor"></textarea>
+      <div id="edw" hidden><div id="edbg" class="m" aria-hidden="true"></div><textarea wrap="off" id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Java code editor"></textarea></div>
+      <div id="perf" hidden></div>
     </div>
     <div class="now" id="now" aria-live="polite" tabindex="0"></div>
     <div class="stage" id="stage"><div class="read" id="read"></div>

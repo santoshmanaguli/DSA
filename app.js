@@ -64,45 +64,55 @@ function open(l, push, k = 0) {
 }
 let started = false;
 function ladder(same) {
-  $('steps').hidden = L === MINE; if (L === MINE) { $('note').textContent = 'Paste an answer from LeetCode in Java, JavaScript, TypeScript or C#. The page finds the language and adds sample input if the code has none.'; return; }
+  $('steps').hidden = L === MINE; if (L === MINE) { $('note').textContent = 'Paste an answer from LeetCode in Java, JavaScript, TypeScript or C#. It runs while you type, and the memory view follows your cursor.'; return; }
   if (!same) $('steps').innerHTML = L.ways.map((w, i) => `<button data-w="${i}"><b>${i + 1}. ${esc(w.name)}</b><span>${bigT(w)}${i === L.best ? ', best' : ''}</span></button>`).join('');
   [...$('steps').children].forEach((b, i) => b.setAttribute('aria-pressed', i === wi)); const on = $('steps').children[wi]; $('steps').scrollLeft = on.offsetLeft - $('steps').offsetLeft - 60;
   $('note').textContent = C.note || L.idea;
 }
 function mark() { const d = okId(L); $('solved').textContent = d ? '✓ Solved' : 'Mark as solved'; $('solved').setAttribute('aria-pressed', d); }
 async function compile(at) {
+  inEd = false; off = 0; clearTimeout(liveT); clearTimeout(errT);
   const my = ++job; let g = lang(), warn = ''; pick(); const own = native; stop();
   if (src.ts == null) rows = src.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] }));
   try {
-    if (own && g !== 'cs') { if (editing) $('run').textContent = 'Running…'; await DSA.js.need(); if (my !== job) return false; if (src.ts != null) { src = VENDOR.strip(src.ts); rows = src.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] })); } cls = null; const r = await DSA.js.run(src, g === 'ts'); if (my !== job) return false; R = r; idx = r.idx; }
-    else if (own) { cls = DSA.cs.parse(src); idx = DSA.indexVars(cls); R = DSA.run(cls, { ...OPT.cs, trace: true, maxSteps: 9000 }); }
+    if (own && g !== 'cs') { await DSA.js.need(); if (my !== job) return false; if (src.ts != null) { src = VENDOR.strip(src.ts); rows = src.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] })); } cls = null; const r = await DSA.js.run(src, g === 'ts'); if (my !== job) return false; R = r; idx = r.idx; }
+    else if (own) { cls = DSA.cs.parse(src); idx = DSA.indexVars(cls); R = DSA.run(cls, { ...OPT.cs, trace: true, maxSteps: 9000, maxMs: 4000 }); }
     else { cls = DSA.parse(src); idx = DSA.indexVars(cls); if (g !== 'java') try { rows = DSA.translate(cls, g); const b = g === 'ts' && src === C.src && BANGS[L.id + '_' + wi]; if (b) rows = rows.map((x, i) => { let t = x.t; b.filter(q => q[0] === i).map(q => q[1]).sort((p, q) => q - p).forEach(p => { t = t.slice(0, p) + '!' + t.slice(p); }); return { ...x, t }; }); } catch (e) { warn = `This code cannot be shown in ${LANG[g]} yet, so it is shown in Java. ${e.message}.`; g = 'java'; cls = DSA.parse(src); }
-      R = DSA.run(cls, { ...OPT[g], trace: true, maxSteps: 9000 }); }
-  } catch (e) { if (my !== job) return false; if (!(e instanceof DSA.Unsupported)) console.error(e); $('run').textContent = 'Run'; paint(); R = { steps: [], out: [] }; blank(); fail(e.message, e.line); lab(); return false; }
-  $('run').textContent = 'Run'; $('memo').textContent = MEMO[g]; $('code').setAttribute('aria-label', LANG[g] + ' code'); $('tip').hidden = !tip; $('tip').textContent = tip; tip = '';
+      R = DSA.run(cls, { ...OPT[g], trace: true, maxSteps: 9000, maxMs: 4000 }); }
+  } catch (e) { if (my !== job) return false; if (!(e instanceof DSA.Unsupported)) console.error(e); paint(); R = { steps: [], out: [] }; blank(); fail(e.message, e.line); lab(); return false; }
+  $('memo').textContent = MEMO[g]; $('code').setAttribute('aria-label', LANG[g] + ' code'); $('tip').hidden = !tip; $('tip').textContent = tip; tip = '';
   $('err').hidden = !warn; $('err').textContent = warn;
   if (R.error && R.error.type === 'unsupported') { fail(R.error.msg, R.error.line); }
   else if (R.error && R.error.type === 'limit') { $('err').hidden = false; $('err').textContent = R.error.msg === 'steps' ? `Stopped after ${R.steps.length.toLocaleString('en-IN')} steps. Use a smaller input to see the end, or check for a loop that never finishes.` : R.error.msg === 'time' ? 'Stopped: the code ran for too long. Check for a loop that never finishes.' : 'Stopped: this input needs too much work or memory. Use a smaller one, or check for a loop that never finishes.'; }
   if (!R.steps.length) { paint(); blank(); lab(); return false; }
   paint(); S = 0; $('seek').max = R.steps.length - 1; asking = false; const f = R.steps.findIndex(s => s.kind === 'call' && s.frames.length > 1 && !s.frames[s.frames.length - 1].name.startsWith('new ')); go(at ?? Math.max(0, f)); lab(); return !(R.error && R.error.type === 'unsupported');
 }
-function blank() { S = 0; $('seek').max = 0; $('now').innerHTML = '<p>Nothing to show yet. Fix the message below, then press Run.</p>'; for (const i of ['read', 'stack', 'heap', 'out', 'wires']) { $(i).innerHTML = ''; $(i)._p = null; } $('pos').textContent = '0 / 0'; for (const i of ['prev', 'first', 'next', 'last', 'over']) $(i).disabled = true; }
+function blank() { S = 0; $('seek').max = 0; $('now').innerHTML = '<p>Nothing to show yet. Fix the message in the code panel.</p>'; for (const i of ['read', 'stack', 'heap', 'out', 'wires']) { $(i).innerHTML = ''; $(i)._p = null; } $('pos').textContent = '0 / 0'; for (const i of ['prev', 'first', 'next', 'last', 'over']) $(i).disabled = true; }
 function fail(m, line) { $('err').hidden = false; $('err').textContent = (line ? `Line ${line}: ` : '') + m + '.'; if (!editing) showEdit(true); }
+/* The live editor. While you type, the code runs after a short pause. off = lines that the page put above your code (ListNode, C# sample input) */
+let inEd = false, off = 0, typed = 0, liveT = 0, errT = 0, start0 = null, inked = [], liveOk = '', perfO = '';
+const box = () => inEd ? $('edbg') : $('code'), num = i => { const n = i + 1 - (inEd ? off : 0); return inEd && (n < 1 || n > typed) ? 'sample input' : 'line ' + n; }, cap = t => t[0].toUpperCase() + t.slice(1);
+function ink() { /* repaints only the lines that changed, so the marks on the others stay */
+  const E = $('edbg'), a = inked, b = $('ed').value.split('\n'); let p = 0, q = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++; while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  for (let i = a.length - q - 1; i >= p; i--) E.children[i].remove(); const h = b.slice(p, b.length - q).map(t => `<div><i></i><u></u><span>${hl(t) || ' '}</span></div>`).join(''), at = E.children[p]; if (at) at.insertAdjacentHTML('beforebegin', h); else E.insertAdjacentHTML('beforeend', h);
+  inked = b; typed = b.length; $('ed').style.width = `calc(${Math.max(10, ...b.map(t => t.replace(/\t/g, '    ').length)) + 4}ch)`; $('ed').style.height = $('edbg').offsetHeight + 'px';
+}
+const clearInk = () => { inked = []; $('edbg').innerHTML = ''; };
 function showEdit(on) {
-  editing = on; $('ed').hidden = !on; $('code').hidden = on; $('run').hidden = !on; $('edit').textContent = on ? 'Cancel' : 'Edit'; $('copy').hidden = on; document.body.classList.toggle('editing', on);
-  $('reset').hidden = store.edits[ekey(lang())] == null; if (on) { $('ed').value = rows.map(r => r.t).join('\n') + '\n'; $('ed').setAttribute('aria-label', LANG[lang()] + ' code editor'); }
+  clearTimeout(liveT); clearTimeout(errT); editing = on; if (!on) { inEd = false; off = 0; } $('edw').hidden = !on; $('perf').hidden = true; $('stage').classList.remove('old'); $('code').hidden = on; $('run').hidden = !on; $('run').textContent = 'Done'; $('edit').textContent = on ? 'Cancel' : 'Edit'; $('copy').hidden = on; document.body.classList.toggle('editing', on);
+  $('reset').hidden = store.edits[ekey(lang())] == null; if (on) { $('ed').value = rows.map(r => r.t).join('\n') + '\n'; $('ed').setAttribute('aria-label', LANG[lang()] + ' code editor'); clearInk(); ink(); inEd = true; off = 0; liveOk = ''; start0 = R.steps.length && !R.error && (native || lang() === 'java') ? R.steps[R.steps.length - 1].ops : null; if (R.steps.length) { go(S); perf(); } }
 }
 /* ---- code panel ---- */
 const KW = /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(\d[\w.]*)\b|\b(static|public|private|final|class|int|long|double|boolean|char|void|new|return|if|else|for|while|do|break|continue|null|true|false|this|switch|case|default|throw|function|const|let|of|in|constructor|bool|string|number|foreach|using|out|var|extends|super|interface|type|enum|import|readonly|yield|async|await|typeof|instanceof|try|catch|finally)\b/g;
 const hl = s => { let o = '', p = 0; s.replace(KW, (m, c, q, n, k, i) => { o += esc(s.slice(p, i)) + `<span class="${c ? 'cm' : q ? 'st' : n ? 'nu' : 'kw'}">${esc(m)}</span>`; p = i + m.length; }); return o + esc(s.slice(p)); };
-function paint() { drawn = []; $('code').innerHTML = rows.map((r, i) => `<div><i>${i + 1}</i><u></u><span>${hl(r.t) || ' '}</span></div>`).join(''); }
+function paint() { $('code').innerHTML = rows.map((r, i) => `<div><i>${i + 1}</i><u></u><span>${hl(r.t) || ' '}</span></div>`).join(''); }
 
 /* ---- memory drawing ---- */
 const val = (v, o) => !v || v.k === 'unset' ? '<span class="nul">empty</span>' : v.k === 'null' ? '<span class="nul">null</span>' : v.k === 'ref' ? `<span class="ref" style="--c:${col(v.id)}" data-r="${v.id}">${o[v.id] ? hex(o[v.id].addr) : 'view'}</span>` : v.k === 'str' ? esc(JSON.stringify(v.s)) : v.k === 'char' ? `'${esc(v.s)}'` : esc(v.s);
 const POINT = /^(lo|hi|low|high|left|right|l|r|i|j|k|start|end|mid|slow|fast|read|write|pivot)$/;
 function pointers(name, st, len, only) {
   const f = st.frames[st.frames.length - 1]; if (!f || !name) return {}; const known = idx[f.m]?.[name] || new Set(), out = {};
-  for (const v of f.vars) if (v.v.k === 'int' && (known.has(v.n) || (only && POINT.test(v.n)))) { const n = +v.v.s; if (n >= 0 && n < len) (out[n] = out[n] || []).push(v.n); } return out;
+  for (const v of f.vars) if (v.v.k === 'int' && (known.has(v.n) || (only && known.size && POINT.test(v.n)))) { const n = +v.v.s; if (n >= 0 && n < len) (out[n] = out[n] || []).push(v.n); } return out;
 }
 function cells(o, all, tch, pt = {}, lbl = i => i) {
   const M = 48, n = o.cells.length; return `<div class="cells">${o.cells.slice(0, M).map((c, i) => `<div class="cell ${tch[o.id + ':' + i] || ''}"><s>${lbl(i)}</s><b>${val(c, all)}</b>${pt[i] ? `<em>▲${esc(pt[i].join(' '))}</em>` : ''}</div>`).join('')}${n > M ? `<span class="nul">… ${n - M} more</span>` : ''}${n ? '' : '<span class="nul">no items</span>'}</div>`;
@@ -144,7 +154,7 @@ function heapHtml(st) {
   if (shown > 40) html.push(`<p class="nul">… ${shown - 40} more objects</p>`); if (st.collected) html.push(`<p class="nul">${st.collected} older garbage objects already collected</p>`); return html.length ? html : ['<p class="nul">Empty. Nothing has been created with “new” yet.</p>'];
 }
 function stackHtml(st) {
-  const ln = n => { const i = rows.findIndex(r => r.l.includes(n)); return i < 0 ? '' : `line ${i + 1}`; };
+  const ln = n => { const i = rows.findIndex(r => r.l.includes(n)); return i < 0 ? '' : num(i); };
   const all = {}; st.heap.forEach(o => all[o.id] = o); const F = [...st.frames].reverse(), M = 7, w = new Set(st.wrote);
   return F.slice(0, M).map((f, i) => { const d = F.length - 1 - i; return `<div class="fr${i ? '' : ' cur'}"><header>${esc(f.name)}<span>${ln(f.line)}</span></header>${f.self ? `<div class="v"><span>this</span><span>${val(f.self, all)}</span></div>` : ''}${f.vars.filter(v => !(v.n === 'args' && /^main$/i.test(f.m))).map(v => `<div class="v${w.has(d + ':' + v.n) ? ' new' : ''}"><span>${esc(v.n)} <small>${esc(v.t.replace(/<.*>/, ''))}</small></span><span>${val(v.v, all)}</span></div>`).join('')}${f.ret ? `<div class="v new"><span>returns</span><span>${val(f.ret, all)}</span></div>` : ''}</div>`; }).concat(F.length > M ? `<p class="nul">… ${F.length - M} more frames below</p>` : [], st.statics.length ? `<div class="fr"><header>static fields<span>shared</span></header>${st.statics.map(v => `<div class="v"><span>${esc(v.n)}</span><span>${val(v.v, all)}</span></div>`).join('')}</div>` : []);
 }
@@ -155,7 +165,6 @@ function wires() {
   if (wireH !== h) $('wires').innerHTML = wireH = h;
 }
 /* ---- stepping ---- */
-let drawn = [];
 const NF = new Intl.NumberFormat('en-IN');
 /* replaces only the cards whose HTML changed */
 function patch(el, list) {
@@ -164,26 +173,27 @@ function patch(el, list) {
   for (let i = 0; i < Math.min(n, old.length); i++) if (old[i] !== list[i]) el.children[i].outerHTML = list[i];
   if (n > old.length) el.insertAdjacentHTML('beforeend', list.slice(old.length).join(''));
 }
-function go(n) {
+function go(n, quiet) {
   const st = R.steps[S = Math.max(0, Math.min(R.steps.length - 1, n))]; if (!st) return; asking = false;
   const top = Math.max(1, ...Object.values(st.hit)), wait = new Set(st.frames.slice(0, -1).map(f => f.line));
   let at = rows.findIndex(r => r.l.includes(st.line)); if (at < 0) rows.forEach((r, i) => { if (r.l.length && Math.min(...r.l) <= st.line) at = i; });
-  for (let i = 0; i < rows.length; i++) { const l = rows[i].l, o = drawn[i] = drawn[i] || { c: '', h: 0, p: 0 }; let h = 0, w = false; for (const x of l) { if (st.hit[x] > h) h = st.hit[x]; if (wait.has(x)) w = true; } const c = i === at ? 'on' : w ? 'wait' : '', p = h ? Math.round(h / top * 100) : 0; if (o.c === c && o.h === h && o.p === p) continue; const d = $('code').children[i], u = d.children[1]; if (o.c !== c) d.className = c; if (o.h !== h) u.textContent = h ? '×' + h : ''; if (o.p !== p) u.style.setProperty('--h', p + '%'); drawn[i] = { c, h, p }; }
+  const K = box().children; if (inEd) for (let i = Math.max(0, rows.length - off); i < K.length; i++) if (K[i]._s) { K[i].className = ''; K[i].children[1].textContent = ''; K[i]._s = null; }
+  for (let i = 0; i < rows.length; i++) { const l = rows[i].l, d = K[i - (inEd ? off : 0)]; if (!d) continue; const o = d._s || { c: '', h: 0, p: 0 }; let h = 0, w = false; for (const x of l) { if (st.hit[x] > h) h = st.hit[x]; if (wait.has(x)) w = true; } const c = i === at ? 'on' : w ? 'wait' : '', p = h ? Math.round(h / top * 100) : 0; if (o.c === c && o.h === h && o.p === p) continue; const u = d.children[1]; if (o.c !== c) d.className = c; if (o.h !== h) u.textContent = h ? '×' + h : ''; if (o.p !== p) u.style.setProperty('--h', p + '%'); d._s = { c, h, p }; }
   const seen = new Set(), notes = st.notes.filter(x => !seen.has(x.t) && seen.add(x.t)).slice(-6);
-  $('now').innerHTML = (verdict ? `<p><b>${verdict}</b></p>` : '') + `<p><b>Line ${at + 1}.</b> ${notes.length ? esc(notes[0].t) : 'Done. Nothing in memory changed.'}</p>${notes[0]?.m ? `<div class="m">${esc(notes[0].m)}</div>` : ''}` + notes.slice(1).map(x => `<p>${esc(x.t)}</p>${x.m ? `<div class="m">${esc(x.m)}</div>` : ''}`).join(''); verdict = '';
+  $('now').innerHTML = (verdict ? `<p><b>${verdict}</b></p>` : '') + `<p><b>${cap(num(at))}.</b> ${notes.length ? esc(notes[0].t) : 'Done. Nothing in memory changed.'}</p>${notes[0]?.m ? `<div class="m">${esc(notes[0].m)}</div>` : ''}` + notes.slice(1).map(x => `<p>${esc(x.t)}</p>${x.m ? `<div class="m">${esc(x.m)}</div>` : ''}`).join(''); verdict = '';
   $('read').innerHTML = [[st.ops, 'steps of work'], [st.frames.length, st.frames.length === 1 ? 'stack frame' : 'stack frames'], [st.bytes, 'heap bytes in use'], [st.gone + st.collected, 'garbage objects']].map(([a, b]) => `<div><b>${NF.format(a)}</b>${b}</div>`).join('');
   patch($('stack'), stackHtml(st)); patch($('heap'), heapHtml(st));
   const o = R.out.slice(0, st.out).join(''); $('out').innerHTML = '<span>Printed output</span>\n' + (esc(o) || '<span>nothing yet</span>');
   $('seek').value = S; $('seek').style.setProperty('--p', S / Math.max(1, R.steps.length - 1) * 100 + '%'); $('seek').setAttribute('aria-valuetext', `Step ${S + 1} of ${R.steps.length}`); $('pos').textContent = `${S + 1} / ${R.steps.length}`; $('prev').disabled = $('first').disabled = !S; $('next').disabled = $('last').disabled = $('over').disabled = S === R.steps.length - 1;
   /* everything is written. Only now read positions, so the browser lays the page out once */
-  const e = $('code').children[at]; if (e) { const c = $('code'); if (e.offsetTop < c.scrollTop + 30 || e.offsetTop > c.scrollTop + c.clientHeight - 60) c.scrollTop = e.offsetTop - c.clientHeight / 2; }
+  const e = quiet ? null : K[at - (inEd ? off : 0)]; if (e) { const c = inEd ? $('edw') : $('code'); if (e.offsetTop < c.scrollTop + 30 || e.offsetTop > c.scrollTop + c.clientHeight - 60) c.scrollTop = e.offsetTop - c.clientHeight / 2; }
   $('now').scrollTop = 0; see(); wire();
 }
 /* keep the object that this step touched in view */
 function see() { const m = $('mem'); if (m.scrollHeight <= m.clientHeight + 2) return; const t = m.querySelector('#heap .w, #heap .r')?.closest('.ob'); if (!t) return; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.height > b.height ? a.top - b.top - 8 : a.top < b.top ? a.top - b.top - 12 : a.bottom - b.bottom + 12; }
 function fwd() {
   if (asking) return; const n = R.steps[S + 1]; if (!n) return stop();
-  if ($('quiz').checked && n.kind === 'cond') { asking = true; stop(); const at = rows.findIndex(r => r.l.includes(n.line)); [...$('code').children].forEach((d, i) => { d.className = i === at ? 'on' : ''; if (drawn[i]) drawn[i].c = null; }); $('now').innerHTML = `<p><b>Your turn. Line ${at + 1}:</b> will <code>${esc(n.csrc)}</code> be true? Use the values below.</p><div><button data-a="true">True</button><button data-a="false">False</button></div>${score[1] ? `<p>${score[0]} of ${score[1]} correct so far</p>` : ''}`; return; }
+  if ($('quiz').checked && n.kind === 'cond') { asking = true; stop(); const at = rows.findIndex(r => r.l.includes(n.line)); [...box().children].forEach((d, i) => { d.className = i === at - (inEd ? off : 0) ? 'on' : ''; if (d._s) d._s.c = null; }); $('now').innerHTML = `<p><b>Your turn, ${num(at)}:</b> will <code>${esc(n.csrc)}</code> be true? Use the values below.</p><div><button data-a="true">True</button><button data-a="false">False</button></div>${score[1] ? `<p>${score[0]} of ${score[1]} correct so far</p>` : ''}`; return; }
   go(S + 1); if (S === R.steps.length - 1) stop();
 }
 function stop() { clearInterval(timer); timer = 0; $('play').textContent = 'Play'; }
@@ -206,20 +216,20 @@ async function bars(id) {
   if (L.ways.length < 2) return; const my = job, n = Math.min(64, ...L.ways.map(w => w.ns[w.ns.length - 1])), v = (await Promise.all(L.ways.map(w => measure({ src: w.src, bench: w.bench, sizes: [n], opt: { model: 'java', maxDepth: 1000 } })))).map(r => r.out[0]?.t || 0), m = Math.max(...v); if (id !== C || my !== job) return;
   $('bars').innerHTML = `<h3>All solutions at n = ${n}, in steps of work</h3>` + L.ways.map((w, i) => `<div class="${i === wi ? 'on' : ''}"><span>${esc(w.name)}</span><i style="width:${Math.max(.6, v[i] / m * 100)}%"></i><span>${v[i].toLocaleString('en-IN')}</span></div>`).join('') + '<p class="soft">Each solution gets an input that is hard for it, so compare the scale, not the exact counts.</p>';
 }
-function lab() {
-  clearTimeout(labT); cancel(); const id = C, my = job, g = lang(), nat = native; $('charts').innerHTML = ''; $('bars').innerHTML = ''; const own = L === MINE || nat || (store.edits[ekey()] != null && src !== C.src);
-  if (own && !/\bN\b/.test(src)) { $('labp').innerHTML = `To measure your own code, use <code>N</code> as the input size where you call it. For example: <code>${{ java: 'int[] a = new int[N];', cs: 'int[] a = new int[N];', js: 'const a = Array.from({ length: N }, (_, i) => i);', ts: 'const a = Array.from({ length: N }, (_, i) => i);' }[g]}</code> Then press Run. The page runs it at many sizes and tells you which growth curve it matches. The last call from the ${g === 'js' || g === 'ts' ? 'top level' : 'main method'} is the one measured.`; return; }
+function lab(wait = 150) {
+  clearTimeout(labT); cancel(); const id = C, my = job, g = lang(), nat = native; $('charts').innerHTML = ''; $('bars').innerHTML = ''; const own = L === MINE || nat || inEd || (store.edits[ekey()] != null && src !== C.src), byBench = own && L !== MINE && !nat && !!C.bench, big = !own || byBench ? src : /\bN\b/.test(src) && !/\b(int|const|let|var)\s+N\b/.test(src) ? src : autoN(src, g), auto = own && !byBench && big !== src;
+  if (!big) { $('labp').innerHTML = `To measure your own code, use <code>N</code> as the input size where you call it. For example: <code>${{ java: 'int[] a = new int[N];', cs: 'int[] a = new int[N];', js: 'const a = Array.from({ length: N }, (_, i) => i);', ts: 'const a = Array.from({ length: N }, (_, i) => i);' }[g]}</code> The page then runs it at many sizes and tells you which growth curve it matches. The last call from the ${g === 'js' || g === 'ts' ? 'top level' : 'main method'} is the one measured.`; return; }
   if (!cls && !(nat && g !== 'cs')) return; $('labp').textContent = 'Running the code at several sizes…';
   labT = setTimeout(async () => {
     let pts = [], bad = null; const t0 = performance.now();
-    if (nat && g !== 'cs') for (const n of WIDE) { let q; try { q = await DSA.js.measure(src, g === 'ts', n); } catch (e) { return; } if (my !== job) return; if (!q.ok) { bad = { n, type: q.error.type, msg: q.error.msg }; break; } pts.push({ n, t: q.opsUsed, s: q.extra }); if (q.opsUsed > 1.5e5 || performance.now() - t0 > 2500) break; }
-    else { const q = await measure({ src, cs: nat, bench: own ? '' : C.bench, sizes: own ? WIDE : C.ns, own, opt: { ...OPT[nat ? 'cs' : cls ? g : 'java'], maxDepth: 1000, maxOps: own ? 4e5 : 1.5e6 } }); if (my !== job) return; pts = q.out; bad = q.err; }
+    if (nat && g !== 'cs') for (const n of WIDE) { let q; try { q = await DSA.js.measure(big, g === 'ts', n); } catch (e) { return; } if (my !== job) return; if (!q.ok) { bad = { n, type: q.error.type, msg: q.error.msg }; break; } pts.push({ n, t: q.opsUsed, s: q.extra }); if (q.opsUsed > 1.5e5 || performance.now() - t0 > 2500) break; }
+    else { const q = await measure({ src: big, cs: nat, bench: own && !byBench ? '' : C.bench, sizes: own ? WIDE : C.ns, own, opt: { ...OPT[nat ? 'cs' : cls ? g : 'java'], maxDepth: 1000, maxOps: own ? 4e5 : 1.5e6 } }); if (my !== job) return; pts = q.out; bad = q.err; }
     if (bad && bad.type !== 'limit' && !pts.length) { $('labp').textContent = `Could not measure at N = ${bad.n}: ${bad.msg}.`; return; }
     if (id !== C) return; if (pts.length < 4) { $('labp').textContent = 'The work grows too fast to measure at four sizes. That is usually O(2ⁿ) or O(n!).'; return; }
     const T = pts.map(p => ({ n: p.n, y: p.t })), M = pts.map(p => ({ n: p.n, y: p.s })), a = own || C.fit ? DSA.bestFit(T) : fit2(C.labT || C.time, T), b = own || C.fit ? DSA.bestFit(M) : DSA.fitTo(C.lab || C.space, M);
-    $('labp').textContent = own ? `Your code ran at ${pts.length} sizes. Closest match: time O(${a.name}), extra space O(${b.name}). This is a measurement for this input, not a proof. A different input can be worse.` : `The code just ran at ${pts.length} input sizes, using a hard case. Dots are counted, not theoretical. ${C.fit ? 'The line is the closest curve for this range, so it can differ from the formal limit.' : `The line is the O(${a.name}) curve.`}`;
-    $('charts').innerHTML = `<div><h3>Time: steps of work, O(${a.name})</h3><svg id="c1" role="img" aria-label="Steps of work against n"></svg></div><div><h3>Space: extra bytes at the peak, O(${b.name})</h3><svg id="c2" role="img" aria-label="Extra bytes against n"></svg></div>`; chartData = [[T, a, 'c1'], [M, b, 'c2']]; charts(); if (!own) bars(id);
-  }, 150);
+    $('labp').textContent = own ? `Your code ran at ${pts.length} sizes${auto ? ', with bigger inputs in place of your sample' : ''}. Closest match: time O(${a.name}), extra space O(${b.name}). This is a measurement for this input, not a proof. A different input can be worse.` : `The code just ran at ${pts.length} input sizes, using a hard case. Dots are counted, not theoretical. ${C.fit ? 'The line is the closest curve for this range, so it can differ from the formal limit.' : `The line is the O(${a.name}) curve.`}`;
+    $('charts').innerHTML = `<div><h3>Time: steps of work, O(${a.name})</h3><svg id="c1" role="img" aria-label="Steps of work against n"></svg></div><div><h3>Space: extra bytes at the peak, O(${b.name})</h3><svg id="c2" role="img" aria-label="Extra bytes against n"></svg></div>`; chartData = [[T, a, 'c1'], [M, b, 'c2']]; if (editing) setO(`grows like <b>O(${a.name})</b> time, <b>O(${b.name})</b> extra space`); charts(); if (!own) bars(id);
+  }, wait);
 }
 let chartData = [];
 function charts() { for (const [p, f, id] of chartData) { const s = $(id); if (!s) continue; const W = s.clientWidth, H = 250, l = 4, r = 34, t = 26, b = 28, mx = p[p.length - 1].n, my = Math.max(...p.map(q => q.y), 1) * 1.05, X = n => l + n / mx * (W - l - r), Y = y => H - b - Math.max(0, y) / my * (H - t - b); let d = ''; for (let i = 0; i <= 80; i++) { const n = p[0].n + (mx - p[0].n) * i / 80; let y = f.at(n); if (f.name === 'n!') { const k = Math.floor(n), u = f.at(k), v = f.at(k + 1); y = u * (Math.max(1e-9, v / Math.max(1, u)) ** (n - k)); } d += (i ? 'L' : 'M') + X(n).toFixed(1) + ' ' + Y(Math.min(y, my)).toFixed(1); } const z = p[p.length - 1], k = p[0], fm = v => v.toLocaleString('en-IN');
@@ -235,22 +245,81 @@ function why() {
   $('why').innerHTML = `<h2>${esc(C.name)}: why it works and what it costs</h2><div class="cols">${c('The idea', main ? L.idea : C.note)}${main || C.timeNote ? c(`Time: ${bigT(C)}`, pre(C.timeNote, main ? L.why : '')) : c(`Time: ${bigT(C)}`, GROW[C.time])}${main || C.spaceNote ? c(`Space: ${bigS(C)}`, pre(C.spaceNote, main ? L.mem : '')) : c(`Space: ${bigS(C)}`, ROOM[C.space])}${main ? c('Common mistake', L.trap) : ''}${nw ? `<div><h3>Next solution</h3><button data-w="${wi + 1}">${esc(nw.name)}, ${bigT(nw)}</button></div>` : ''}${L.practice ? `<div><h3>Practise next</h3><p>${L.practice.map(esc).join(', ')}</p></div>` : ''}${!nw && nx ? `<div><h3>Next problem</h3><button data-l="${nx.id}">${esc(nx.title)}</button></div>` : ''}${v ? `<div><h3>Compare</h3><button data-l="${v.id}">${esc(v.title)}</button></div>` : ''}</div><div class="real"><h2>Where this runs in real life</h2><div class="cols">${L.real.map(r => c(esc(r[0]), r[1])).join('')}</div></div>`;
 }
 /* ---- events ---- */
-addEventListener('click', e => { const b = e.target.closest('button'), r = e.target.closest('.ref'); if (r) { const t = $('o' + r.dataset.r); if (t) { t.scrollIntoView({ block: 'nearest' }); t.classList.add('hi'); setTimeout(() => t.classList.remove('hi'), 900); } } if (!b) return; if (b.dataset.l) { drawer(false); if (b.closest('#list') && scrollY > 200) scrollTo(0, 0); open(byId(b.dataset.l), 1); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.c || b.dataset.g) nav(b.getAttribute('aria-expanded') === 'true' ? -1 : b.dataset.c || +b.dataset.g); if (b.dataset.m) { store.mode = b.dataset.m; save(); nav(); } if (b.dataset.w) { open(L, 0, +b.dataset.w); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.g2) { const k = b.dataset.g2, was = editing && $('ed').value.trim() === '', at = native || store.edits[ekey(k)] != null ? undefined : S; store.lang = k; save(); langs(); $('err').hidden = true; showEdit(false); compile(at).then(() => { $('reset').hidden = store.edits[ekey(k)] == null; if (was) $('edit').click(); }); } if (b.dataset.a) { const n = R.steps[S + 1], ok = String(n.cond) === b.dataset.a; score[1]++; if (ok) score[0]++; verdict = ok ? 'Correct.' : `Not this time. It is ${n.cond}.`; go(S + 1); $('next').focus({ preventScroll: true }); } });
+addEventListener('click', e => { const b = e.target.closest('button'), r = e.target.closest('.ref'); if (r) { const t = $('o' + r.dataset.r); if (t) { t.scrollIntoView({ block: 'nearest' }); t.classList.add('hi'); setTimeout(() => t.classList.remove('hi'), 900); } } if (!b) return; if (b.dataset.l) { drawer(false); if (b.closest('#list') && scrollY > 200) scrollTo(0, 0); open(byId(b.dataset.l), 1); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.c || b.dataset.g) nav(b.getAttribute('aria-expanded') === 'true' ? -1 : b.dataset.c || +b.dataset.g); if (b.dataset.m) { store.mode = b.dataset.m; save(); nav(); } if (b.dataset.w) { open(L, 0, +b.dataset.w); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.g2) { keep(); const k = b.dataset.g2, was = editing && $('ed').value.trim() === '', at = native || store.edits[ekey(k)] != null ? undefined : S; store.lang = k; save(); langs(); $('err').hidden = true; showEdit(false); compile(at).then(() => { $('reset').hidden = store.edits[ekey(k)] == null; if (was) $('edit').click(); }); } if (b.dataset.a) { const n = R.steps[S + 1], ok = String(n.cond) === b.dataset.a; score[1]++; if (ok) score[0]++; verdict = ok ? 'Correct.' : `Not this time. It is ${n.cond}.`; go(S + 1); $('next').focus({ preventScroll: true }); } });
 $('menu').onclick = () => drawer(true); $('shut').onclick = $('shade').onclick = () => drawer(false); addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); }); $('mem').addEventListener('scroll', wire, { passive: true });
 $('find').oninput = () => nav();
 $('solved').onclick = () => { store.done = okId(L) ? store.done.filter(i => i !== L.id) : [...store.done, L.id]; save(); mark(); nav(); };
-$('mine').onclick = () => { drawer(false); open(MINE, 1); showEdit(true); $('ed').select(); };
-$('edit').onclick = () => { stop(); $('err').hidden = true; showEdit(!editing); };
+$('mine').onclick = () => { drawer(false); open(MINE, 1); showEdit(true); $('ed').focus(); $('ed').select(); };
+$('edit').onclick = () => { stop(); $('err').hidden = true; if (!editing) { showEdit(true); $('ed').focus(); $('ed').setSelectionRange(0, 0); $('edw').scrollTop = 0; return; } delete store.draft; save(); DSA.js.stop(); showEdit(false); compile(); };
 const langs = () => { $('langs').innerHTML = Object.entries(LANG).map(([k, t]) => `<button data-g2="${k}" aria-pressed="${k === (store.lang || 'java')}">${t}</button>`).join(''); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(rows.map(r => r.t).join('\n') + '\n'); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Could not copy'; } setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
+/* the first moment this line changed something, or else the first moment it had run. If the cursor is on a line that does not run, use the line above it */
+function stepAt(line) { const map = new Map(), sure = new Set(); R.steps.forEach((x, i) => { if (x.kind === 'call' || sure.has(x.line)) return; const did = x.wrote.length || x.touch.some(t => t.w) || x.kind === 'ret'; if (did) sure.add(x.line); if (did || !map.has(x.line)) map.set(x.line, i); }); for (let k = line + off; k >= off; k--) { const l = rows[k]?.l; if (l) for (const x of l) if (map.has(x)) return map.get(x); } const f = R.steps.findIndex(x => x.kind === 'call' && x.frames.length > 1 && !x.frames[x.frames.length - 1].name.startsWith('new ')); return Math.max(0, f); }
+/* the most common reason for half-typed code: a bracket that is still open */
+function openAt(s) { const st = [], P = { ')': '(', ']': '[', '}': '{' }, L1 = s.split('\n'), pad = n => /^\s*/.exec(L1[n - 1] || '')[0].length; let line = 1, odd = null; /* a } further left than the line of its { means that { has lost its own } */ for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '\n') line++; else if (c === '/' && s[i + 1] === '/') { while (i + 1 < s.length && s[i + 1] !== '\n') i++; } else if (c === '/' && s[i + 1] === '*') { while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) { if (s[i] === '\n') line++; i++; } i++; } else if (c === '"' || c === "'" || c === '`') { i++; while (i < s.length && s[i] !== c && (c === '`' || s[i] !== '\n')) { if (s[i] === '\\') i++; if (s[i] === '\n') line++; i++; } if (s[i] === '\n') line++; } else if ('([{'.includes(c)) st.push([c, line]); else if (P[c]) { const o = st[st.length - 1]; if (!o || o[0] !== P[c]) return o || null; if (!odd && c === '}' && L1[line - 1].trim()[0] === '}' && pad(line) < pad(o[1])) odd = o; st.pop(); } } return st.length ? odd || st.pop() : null; }
+const curLine = () => $('ed').value.slice(0, $('ed').selectionStart).split('\n').length - 1;
+function perf() {
+  const X = R.steps; if (!X.length || !editing) return; const e = X[X.length - 1]; let b = 0, d = 0, hl = 0, hn = 0; for (const x of X) { if (x.bytes > b) b = x.bytes; if (x.frames.length > d) d = x.frames.length; } for (const k in e.hit) if (e.hit[k] > hn) { hn = e.hit[k]; hl = +k; }
+  const cut = R.error && R.error.type === 'limit', was = start0 != null && start0 !== e.ops && !cut ? ` <small>was ${NF.format(start0)}</small>` : '', at = rows.findIndex(r => r.l.includes(hl)); $('perf').hidden = false;
+  $('perf').innerHTML = `<span><b>${cut ? 'over ' : ''}${NF.format(e.ops)}</b> steps of work${was}</span><span><b>${NF.format(b)}</b> bytes at the peak</span><span><b>${d}</b> deep stack</span>${hn > 1 && at >= 0 ? `<span>busiest: <b>${num(at)}</b>, ran ${NF.format(hn)} times</span>` : ''}<span id="perfo">${perfO}</span>`;
+}
+const setO = t => { perfO = t; if ($('perfo')) $('perfo').innerHTML = t; };
+async function live() {
+  const g = lang(), s = $('ed').value, my = ++job; clearTimeout(labT); cancel(); DSA.js.stop(); let full, c = null, ix, r;
+  if (!s.trim()) { start0 = null; $('err').hidden = true; $('tip').hidden = false; $('tip').textContent = 'Start typing. The code runs as soon as it is complete.'; return; }
+  try {
+    if (g === 'java' || g === 'cs') { full = g === 'java' ? DSA.addMain(s) : DSA.cs.prepare(s); c = g === 'java' ? DSA.parse(full) : DSA.cs.parse(full); ix = DSA.indexVars(c); r = DSA.run(c, { ...OPT[g], trace: true, maxSteps: 9000, maxMs: 350 }); }
+    else { await DSA.js.need(); if (my !== job) return; full = DSA.js.prepare(s, g === 'ts'); r = await DSA.js.run(full, g === 'ts', { ms: 3000 }); if (my !== job) return; ix = r.idx; }
+    if (r.error && r.error.type === 'unsupported') throw new DSA.Unsupported(r.error.msg, r.error.line); if (!r.steps.length) throw new DSA.Unsupported(r.error?.msg === 'time' ? 'This runs for too long. Check for a loop that never finishes' : 'Nothing has run yet');
+  } catch (e) {
+    if (my !== job || !editing) return; if (!(e instanceof DSA.Unsupported)) console.error(e); clearTimeout(errT);
+    errT = setTimeout(() => { if (my !== job || !editing) return; const n = e.line && full == null ? e.line : e.line && full ? e.line - Math.max(0, full.slice(0, Math.max(0, full.indexOf(s.trimEnd()))).split('\n').length - 1) : 0; $('err').hidden = false; const br = !full || e.line ? openAt(s) : null; $('err').textContent = br ? `The “${br[0]}” on line ${br[1]} is not closed yet.` : `${n > 0 && n <= typed ? `Line ${n}: ` : ''}${e.message}.`; $('tip').hidden = !R.steps.length; $('tip').textContent = 'The memory view shows your last complete version.'; $('stage').classList.add('old'); }, 700);
+    return;
+  }
+  clearTimeout(errT); const p = full.indexOf(s.trimEnd()); off = p > 0 ? full.slice(0, p).split('\n').length - 1 : 0; inEd = true; stop();
+  src = full; native = g !== 'java'; cls = c; idx = ix; R = r; rows = full.replace(/\s+$/, '').split('\n').map((t, i) => ({ t, l: [i + 1] })); liveOk = s; asking = false; $('stage').classList.remove('old');
+  const lim = R.error && R.error.type === 'limit'; $('err').hidden = !lim; if (lim) $('err').textContent = `Stopped after ${NF.format(R.steps.length)} steps. Check for a loop that never finishes, or use a smaller input.`;
+  const add = p >= 0 && full.trim() !== s.trim() ? (full.slice(0, p) + full.slice(p + s.trimEnd().length)).split('\n').map(t => t.trim()).filter(t => /^[\w\[\]<>,: ]+ = .*;$/.test(t) && !/^this\.|^(int|boolean|String|var|const) answer|^[\w\[\]<>]+ answer /.test(t)).slice(0, 3) : []; $('tip').hidden = !add.length; $('tip').textContent = add.length ? 'Runs with this sample input: ' + add.join(' ') : '';
+  $('memo').textContent = MEMO[g]; $('seek').max = R.steps.length - 1; go(stepAt(curLine()), true); setO(''); if (start0 == null && L !== MINE && !lim) start0 = R.steps[R.steps.length - 1].ops; perf(); lab(1200);
+}
+/* runs again when typing pauses */
+function typing(ms = 280) { ink(); job++; clearTimeout(liveT); clearTimeout(errT); clearTimeout(labT); liveT = setTimeout(live, ms); store.draft = [ekey(lang()), $('ed').value]; clearTimeout(typing.t); typing.t = setTimeout(save, 400); }
+/* moves your unsaved code into the saved code of this language, for example before you open another language */
+const keep = () => { if (editing && liveOk && liveOk === $('ed').value) { store.edits[ekey(lang())] = src; delete store.draft; save(); } };
+/* swaps the sample input for bigger inputs, so the page can measure growth without any change from you */
+function autoN(s, g) {
+  if (/\b(int|const|let|var)\s+N\b/.test(s)) return null; const js = g === 'js' || g === 'ts', L0 = s.split('\n'), main = L0.findIndex(t => /\bvoid\s+main\s*\(|\bstatic\s+[\w<>\[\] ]+\s+Main\s*\(/.test(t)); if (g === 'java' && main < 0) return null; let hit = 0;
+  const val = (v, z) => { const a = v.split(',').map(Number); return a.every((x, i) => !i || x >= a[i - 1]) ? `${z} * 2 + 1` : `(${z} * 7919 + 13) % (N * 3 + 1)`; };
+  const out = L0.map((t, i) => { if (main >= 0 ? i <= main : /^\s/.test(t)) return t; const m = /^(\s*)(?:const|let|var|int\[\]|string|String|int)\s+(\w+)(?:\s*:\s*[\w\[\]]+)?\s*=\s*(.+?);?\s*$/.exec(t);
+    if (m) { const [, d, n, v] = m, a = /^(?:new\s*(?:int)?\s*\[\]\s*)?[\[{]\s*(-?\d+(?:\s*,\s*-?\d+)+)\s*[\]}]$/.exec(v), q = /^"([^"\\]{2,})"$|^'([^'\\]{2,})'$/.exec(v);
+      if (a) { hit++; return js ? `${d}const ${n} = Array.from({ length: N }, (_, z) => ${val(a[1], 'z')});` : `${d}int[] ${n} = new int[N]; for (int z_ = 0; z_ < N; z_++) ${n}[z_] = ${val(a[1], 'z_')};`; }
+      if (q) { hit++; return js ? `${d}const ${n} = Array.from({ length: N }, (_, z) => String.fromCharCode(97 + z % 26)).join('');` : `${d}${g === 'cs' ? 'string' : 'String'} ${n} = ""; for (int z_ = 0; z_ < N; z_++) ${n} += (char)('a' + z_ % 26);`; }
+      if (n === 'target' && /^-?\d+$/.test(v)) return t.replace(/=\s*-?\d+/, '= -1'); }
+    return js ? t.replace(/\[\s*(-?\d+(?:\s*,\s*-?\d+){2,})\s*\]/, (x, a) => { hit++; return `Array.from({ length: N }, (_, z) => ${val(a, 'z')})`; }) : t; });
+  return hit ? out.join('\n') : null;
+}
 const runEd = async () => {
+  clearTimeout(liveT); clearTimeout(errT); DSA.js.stop();
   let s = $('ed').value; const was = lang(), g = detect(s); tip = ''; if (g !== was) { store.lang = g; langs(); tip = `This looks like ${LANG[g]}, so it runs in the ${LANG[g]} tab.`; }
-  try { if (g === 'java') s = DSA.addMain(s); else if (g === 'cs') s = DSA.cs.prepare(s); else { $('run').textContent = 'Running…'; await DSA.js.need(); s = DSA.js.prepare(s, g === 'ts'); } } catch (e) { $('run').textContent = 'Run'; if (!(e instanceof DSA.Unsupported)) console.error(e); fail(e.message, e.line); return; }
-  store.edits[ekey(g)] = s; delete store.draft; save(); $('ed').value = s; if (await compile()) showEdit(false);
+  try { if (g === 'java') s = DSA.addMain(s); else if (g === 'cs') s = DSA.cs.prepare(s); else { await DSA.js.need(); s = DSA.js.prepare(s, g === 'ts'); } } catch (e) { if (!(e instanceof DSA.Unsupported)) console.error(e); fail(e.message, e.line); return; }
+  store.edits[ekey(g)] = s; delete store.draft; save(); $('ed').value = s; ink(); if (await compile()) showEdit(false);
 };
 $('run').onclick = runEd; $('reset').onclick = () => { delete store.edits[ekey(lang())]; if (L === MINE) for (const q of ['js', 'ts']) if (/[jt]s/.test(lang())) delete store.edits[ekey(q)]; delete store.draft; save(); open(L, 0, wi); };
-$('ed').oninput = () => { store.draft = [ekey(lang()), $('ed').value]; save(); };
-$('ed').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runEd(); } };
+$('ed').oninput = e => { if (e.inputType === 'insertFromPaste') { if (L === MINE) start0 = null; const g = detect($('ed').value); if (g !== lang()) { store.lang = g; langs(); $('ed').setAttribute('aria-label', LANG[g] + ' code editor'); } typing(30); } else typing(); };
+/* small helps that keep half-typed code complete: closing brackets, and indents after Enter */
+const PAIR = { '(': ')', '[': ']', '{': '}' }, put = t => document.execCommand('insertText', false, t);
+$('ed').onkeydown = e => {
+  const T = $('ed'), a = T.selectionStart, b = T.selectionEnd, v = T.value, next = v[b] || '', prev = v[a - 1] || ''; if (e.isComposing) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); return void runEd(); } if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (PAIR[e.key] && a === b && (!next || /[\s)\]};,]/.test(next))) { e.preventDefault(); put(e.key + PAIR[e.key]); T.setSelectionRange(a + 1, a + 1); }
+  else if (/^[)\]}]$/.test(e.key) && a === b && next === e.key) { e.preventDefault(); T.setSelectionRange(a + 1, a + 1); }
+  else if (e.key === 'Backspace' && a === b && PAIR[prev] && PAIR[prev] === next) { e.preventDefault(); T.setSelectionRange(a - 1, a + 1); document.execCommand('delete'); }
+  else if (e.key === 'Enter') { e.preventDefault(); const pad = /^[ \t]*/.exec(v.slice(v.lastIndexOf('\n', a - 1) + 1, a))[0], more = /[{(\[]/.test(prev) ? '    ' : ''; if (more && PAIR[prev] === next) { put('\n' + pad + more + '\n' + pad); const c = a + 1 + pad.length + 4; T.setSelectionRange(c, c); } else put('\n' + pad + more); }
+  else if (e.key === 'Tab' && !e.shiftKey && !T._esc) { e.preventDefault(); put('    '); }
+  T._esc = e.key === 'Escape'; /* Escape, then Tab, leaves the editor */
+};
+/* moving the cursor shows the memory at that line */
+let last = -1; document.addEventListener('selectionchange', () => { if (!inEd || document.activeElement !== $('ed') || !R.steps.length || $('ed').value !== (liveOk || $('ed').value) || timer) return; const k = curLine(); if (k === last) return; last = k; go(stepAt(k), true); });
 $('next').onclick = () => { stop(); fwd(); }; $('prev').onclick = () => { stop(); go(S - 1); }; $('first').onclick = () => { stop(); go(0); }; $('last').onclick = () => { stop(); go(R.steps.length - 1); }; $('play').onclick = play; $('over').onclick = () => { stop(); over(); };
 let want = null, frame = 0; const drag = () => { frame = 0; if (want != null) { const w = want; want = null; go(w); frame = requestAnimationFrame(drag); } };
 $('seek').oninput = e => { stop(); want = +e.target.value; if (!frame) drag(); }; $('speed').onchange = () => { if (timer) { stop(); play(); } };
@@ -260,5 +329,5 @@ new ResizeObserver(wire).observe($('memin')); let cw = 0; new ResizeObserver(() 
 addEventListener('hashchange', () => { const l = byId(location.hash.slice(1)); if (l && l !== L) open(l); });
 if (document.fonts) document.fonts.ready.then(wire);
 langs(); const d0 = store.draft; open(byId(location.hash.slice(1)) || byId(store.last) || byId('contains-duplicate'));
-if (d0 && d0[0] === ekey(lang()) && d0[1].trim() !== rows.map(r => r.t).join('\n').trim()) { showEdit(true); $('ed').value = d0[1]; }
+if (d0 && d0[0] === ekey(lang()) && d0[1].trim() !== rows.map(r => r.t).join('\n').trim()) { showEdit(true); $('ed').value = d0[1]; typing(); }
 }

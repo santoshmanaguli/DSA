@@ -7,6 +7,8 @@ Live at https://dsa-memory-lab.vercel.app
 
 104 problems with 263 solutions, from brute force to best, in Java, JavaScript, TypeScript and C#. Step line by line and watch the call stack, the heap and the cost of every line, or paste your own code in any of the four languages. The memory view follows each language's own layout.
 
+The editor is live: the code runs while you type, the memory view follows the cursor, and a summary shows the work, the peak memory and the growth.
+
 It is a static site with no build step. Open it with any static server, for example `npx serve .`
 
 | File | What it holds |

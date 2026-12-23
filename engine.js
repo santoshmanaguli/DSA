@@ -378,7 +378,7 @@ class VM {
     this.maxStackDepth = Math.max(this.maxStackDepth, this.stack.length);
     this.mem();
     if (!this.trace || this.quiet) { this.notes = []; return; }
-    if (this.steps.length >= this.maxSteps) throw new Limit('steps');
+    if (this.o.maxMs && !(this.steps.length & 31) && Date.now() - (this.t0 = this.t0 || Date.now()) > this.o.maxMs) throw new Limit('time'); if (this.steps.length >= this.maxSteps) throw new Limit('steps');
     const f = this.stack[this.stack.length - 1]; if (f) f.line = line;
     const live = this.sweep(false); let gone = 0; const heap = []; let bytes = 0;
     const dead = this.heap.filter(o => !live.has(o));
