@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DSA memory lab</title>
+<meta name="claude:search" content="An interactive Java algorithm visualizer and step debugger with 106 lessons in roadmap order: arrays, windows, stacks, lists, trees, heaps, graphs, DP and greedy. Step line by line and watch the call stack, heap, addresses and hash buckets, mark problems solved, or paste your own Java. A growth lab charts measured time and space complexity. Silver page, dark memory screen, orange pointer. Also known as a DSA visualizer or Big O lab.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c0d0e'/%3E%3Crect x='6' y='8' width='5' height='16' fill='%23ff4f00'/%3E%3Cpath d='M15 9h11v5H15zM15 18h11v5H15z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#0c0d0e,#f1f2f3);--soft:light-dark(#50545a,#a9aeb5);--line:light-dark(#c3c6cb,#3a3d42);--card:light-dark(#fff,#1e2023);--hot:#ff4f00;--hotbg:light-dark(#ffd9c7,#5a2408);--stage:#0c0d0e;--mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding:16px 0 130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(16px,calc((100vw - 1280px)/2))}
+h1{font:500 clamp(30px,4vw,44px)/1.05 Geist,system-ui,sans-serif;letter-spacing:-.03em;margin:0}
+h2{font:500 clamp(24px,3vw,32px)/1.1 Geist,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h3{font-weight:600;font-size:17px;margin:0 0 4px}p{margin:0 0 10px;max-width:68ch}
+button,select{font:500 15px Geist,system-ui,sans-serif;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+code,pre,.m{font-family:var(--mono)}.soft{color:var(--soft)}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding-bottom:14px!important}
+.top{display:flex;gap:12px 24px;align-items:end;justify-content:space-between;flex-wrap:wrap}.top p{margin:8px 0 0}
+.scale{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:20px;border-top:2px solid var(--ink)}
+.scale button{border:0;border-left:1px solid var(--ink);border-radius:0;background:linear-gradient(var(--ink),var(--ink)) 25% 0/1px 7px no-repeat,linear-gradient(var(--ink),var(--ink)) 50% 0/1px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) 75% 0/1px 7px no-repeat;font:500 clamp(13px,1.6vw,17px) var(--mono);text-align:left;padding:14px 4px 4px 8px;min-height:52px}
+.scale button[aria-pressed=true]{background-color:var(--hot);color:#0c0d0e}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}#find{font:16px Geist,system-ui,sans-serif;min-height:44px;width:190px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:inherit}
+.scale.road{grid-template-columns:repeat(11,minmax(104px,1fr));overflow-x:auto}.scale.road button{font:500 14px/1.2 Geist,system-ui,sans-serif;padding:16px 6px 6px 8px;vertical-align:top}
+#prog{font-size:15px;margin-top:10px}.do{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.do a{color:inherit;font-weight:500;padding:10px 4px}#solved[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(max-width:560px){#find{width:100%}.scale:not(.road) button{padding:14px 2px 4px 4px;font-size:13px;letter-spacing:-.04em}}
+</style>
+<header class="band">
+  <div class="top"><div><h1>DSA memory lab</h1><p>Step through real Java and watch the stack, the heap and the cost of every line.</p></div>
+  <div class="tools"><input id="find" type="search" placeholder="Find a problem" aria-label="Find a problem"><button id="mode"></button><button id="mine">Paste my own code</button></div></div>
+  <nav class="scale" id="scale" aria-label="Topics"></nav>
+  <div class="chips" id="chips"></div>
+  <div class="soft" id="prog"></div>
+</header>
+
+<style>
+#work{padding-top:0;padding-bottom:20px}
+.head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:12px}.head h2{margin:0}
+.big{display:flex;flex-wrap:wrap;gap:4px 18px;font:500 16px var(--mono)}
+.now{background:var(--hot);color:#0c0d0e;border-radius:8px 8px 0 0;padding:14px 18px;min-height:112px;display:grid;align-content:start;gap:5px}
+.now p{margin:0;max-width:90ch;font-size:16px;line-height:1.4}.now .m{font-size:13px;font-weight:500}.now b{font-weight:600}
+.now button{background:#0c0d0e;color:#fff;border:0;margin:4px 8px 0 0}
+.bench{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:stretch}
+.codebox{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 0 8px;display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center}.bar button{min-height:44px}
+#code{margin:0;overflow:auto;font-size:13.5px;line-height:1.65;padding:8px 0;max-height:min(560px,calc(100vh - 150px));position:sticky;top:0}
+#code div{display:flex;width:max-content;min-width:100%;padding-right:16px}
+#code i{flex:none;width:34px;text-align:right;color:var(--soft);font-style:normal;padding-right:8px;font-size:13px}
+#code u{flex:none;width:50px;text-decoration:none;font-size:13px;color:var(--soft);padding-right:8px;text-align:right;margin-right:8px;background:linear-gradient(var(--hotbg),var(--hotbg)) right/var(--h,0%) 100% no-repeat}
+#code span{white-space:pre}#code .on{background:var(--hotbg);box-shadow:inset 5px 0 var(--hot)}#code .wait{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.kw{color:light-dark(#b13600,#ff9466)}.st{color:light-dark(#096b45,#7fd6ac)}.nu{color:light-dark(#1d4fa8,#93b8ff)}.cm{color:var(--soft)}
+#ed{width:100%;min-height:460px;flex:1;border:0;background:transparent;color:inherit;font:16px/1.55 var(--mono);padding:12px;resize:vertical;tab-size:4;white-space:pre;overflow:auto}
+.err{background:light-dark(#ffe1e1,#4a1717);padding:10px 14px;margin:0;max-width:none}
+.stage{background:var(--stage);color:#f1f2f3;border-radius:0 0 8px 0;padding:14px;position:relative;color-scheme:dark;overflow:clip}
+.read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}.read div{border-top:1px solid #5c6067;padding-top:5px;font-size:13px;color:#b5bac1;line-height:1.25}.read b{display:block;font:500 22px/1.2 var(--mono);color:#fff}
+.mem{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:30px}
+#stack{position:sticky;top:8px}.mem h3{font-size:15px;color:#b5bac1;font-weight:500;margin-bottom:8px}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fr{border:1px solid #5c6067;border-radius:5px;margin-bottom:7px;font-size:13.5px}.fr.cur{border-color:var(--hot);border-width:2px}.fr header{padding:4px 9px!important;border-bottom:1px solid #3a3d42;font:500 13.5px var(--mono);display:flex;justify-content:space-between;gap:8px}.fr header span{color:#b5bac1;white-space:nowrap;font-weight:400}
+.v{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;padding:3px 9px;font-family:var(--mono)}.v small{font-size:13px;color:#a2a8b0}.v.new{background:#5a2408}.v>span:last-child{overflow-wrap:anywhere;text-align:right}
+.ref{color:var(--c);white-space:nowrap;border-bottom:1px solid;cursor:pointer}.nul{color:#a2a8b0}
+.ob{border:1px solid #4a4e55;border-left:5px solid var(--c);border-radius:5px;padding:7px 9px;margin-bottom:9px;transition:background .15s}.ob.hi{background:#33363b}.ob.dead{border-style:dashed;border-color:#5c6067;opacity:.6}
+.ob header{padding:0!important;display:flex;flex-wrap:wrap;gap:0 12px;font:500 13.5px/1.4 var(--mono)}.ob header span{color:#b5bac1;font-weight:400}.ob header .ad{color:var(--c)}
+.cells{display:flex;flex-wrap:wrap;gap:6px 0;margin-top:6px}.cell{text-align:center;font:500 14px var(--mono);min-width:34px}.cell s{display:block;text-decoration:none;font:400 13px/1.3 var(--mono);color:#a2a8b0}.cell b{display:block;border:1px solid #6b7078;margin-right:-1px;padding:4px 6px;font-weight:500;min-height:31px}
+.r b,.r.fd{background:#1f4e8c}.w b,.w.fd{background:var(--hot);color:#0c0d0e}.w b .ref{color:#0c0d0e}.cell em{display:block;font:500 13px/1.25 var(--mono);color:#ff9466;font-style:normal}
+.fds{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:5px;font:13.5px var(--mono)}.fd{padding:2px 6px;border:1px solid #4a4e55;border-radius:3px;overflow-wrap:anywhere}.fd small{font-size:13px;color:#b5bac1}.w.fd small,.w .nul,.w.fd .ref{color:#0c0d0e}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row .ad{font:13px var(--mono);color:var(--c)}
+.lv{display:flex;justify-content:center;gap:10px;margin-top:5px}.lv span{border:1px solid #6b7078;border-radius:50%;min-width:34px;height:34px;display:grid;place-items:center;font:500 13px var(--mono);padding:0 5px}
+.draw{overflow-x:auto;margin-bottom:10px}.draw svg{display:block}.draw text{font:500 14px var(--mono);fill:#fff;text-anchor:middle}
+.out{border-top:1px solid #3a3d42;margin-top:12px;padding-top:8px;font:13.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.out span{color:#a2a8b0;font-family:Geist,sans-serif}
+.key{font-size:13px;color:#b5bac1;display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}.key i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px}
+.ctl{position:sticky;bottom:0;z-index:5;background:var(--bg);border-top:2px solid var(--ink);padding-top:10px;padding-bottom:12px}
+.ctl .row{gap:8px}.ctl button{min-width:44px;padding:0 12px}#play{background:var(--ink);color:var(--bg);min-width:84px}#next{background:var(--hot);color:#0c0d0e;border-color:var(--hot)}
+#pos{font:500 14px var(--mono);margin-left:auto}.ck{display:flex;align-items:center;gap:7px;min-height:44px;font-size:15px;cursor:pointer}.ck input{width:20px;height:20px;accent-color:var(--hot)}
+input[type=range]{appearance:none;width:100%;height:34px;margin:0;background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 2%) 0 100%/100% 9px no-repeat,repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 10%) 0 100%/100% 17px no-repeat;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:34px;background:var(--hot);border-radius:2px}input[type=range]::-moz-range-thumb{width:12px;height:34px;background:var(--hot);border:0;border-radius:2px}
+@media(max-width:860px){.bench{grid-template-columns:minmax(0,1fr)}.codebox{border-radius:0}.stage{border-radius:0 0 8px 8px}#code{max-height:300px}#ed{min-height:360px}}
+@media(max-width:560px){.mem{grid-template-columns:minmax(0,1fr);gap:12px}.read b{font-size:18px}#first,#last,#speed{display:none}.now{min-height:140px}.chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px}.chips button{flex:none}.ctl button{padding:0 10px}#pos{font-size:13px}.ck{font-size:14px}}
+</style>
+<main>
+<section class="band" id="work">
+  <div class="head"><h2 id="title"></h2><div class="big" id="big"></div><div class="do"><button id="solved"></button><a id="lc" rel="noopener" target="_blank">Solve on LeetCode</a></div></div>
+  <div class="now" id="now" aria-live="polite"></div>
+  <div class="bench">
+    <div class="codebox">
+      <div class="bar"><button id="edit">Edit code</button><button id="run" hidden>Run</button><button id="reset" hidden>Reset</button><span class="soft" id="hint" style="font-size:14px">×N = times this line has run</span></div>
+      <p class="err" id="err" hidden></p>
+      <div id="code" class="m" tabindex="0" aria-label="Java code"></div>
+      <textarea id="ed" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Java code editor"></textarea>
+    </div>
+    <div class="stage" id="stage"><svg id="wires" aria-hidden="true"></svg><div class="read" id="read"></div>
+      <div class="mem"><div><h3>Stack: one frame per running method</h3><div id="stack"></div></div><div><h3>Heap: objects, found by address</h3><div id="heap"></div></div></div>
+      <div class="key"><span><i style="background:#1f4e8c"></i>read in this step</span><span><i style="background:#ff4f00"></i>written in this step</span><span><i style="border:1px dashed #a2a8b0"></i>garbage: nothing points here</span></div>
+      <div class="out" id="out"></div>
+    </div>
+  </div>
+</section>
+<div class="band ctl"><input type="range" id="seek" min="0" value="0" aria-label="Step">
+  <div class="row"><button id="first" aria-label="First step">⏮&#xFE0E;</button><button id="prev">Back</button><button id="next">Next</button><button id="play">Play</button><button id="over" title="Run the current call to its end">Skip call</button><button id="last" aria-label="Last step">⏭&#xFE0E;</button>
+  <select id="speed" aria-label="Speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="250">Fast</option></select><label class="ck"><input type="checkbox" id="quiz">Quiz me</label><span id="pos"></span></div></div>
+
+<style>
+#lab{background:var(--card);padding-block:clamp(28px,4vw,52px)}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;margin-top:18px}
+.charts svg{width:100%;height:250px;display:block;overflow:visible}.charts text{font:500 13px var(--mono);fill:var(--ink)}.charts p{font-size:16px}
+#why{padding-block:clamp(28px,4vw,52px)}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 40px}.cols p{margin:0}
+.real{margin-top:36px;border-top:2px solid var(--ink);padding-top:22px}.real .cols{margin-top:16px}
+.lim{display:grid;gap:6px;margin-top:16px}.lim div{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;padding:4px 8px;border-radius:4px;font:500 15px var(--mono)}.lim div.on{background:var(--hot);color:#0c0d0e}.lim i{height:16px;background:currentColor;min-width:3px;border-radius:1px}
+#limits{background:var(--card);padding-block:clamp(28px,4vw,52px)}#foot{padding-block:28px 40px;font-size:15px}#foot p{max-width:80ch}
+</style>
+<section class="band" id="lab"><h2>Growth lab</h2><p id="labp"></p><div class="charts" id="charts"></div></section>
+<section class="band" id="why"></section>
+<section class="band" id="limits"><h2>Read the constraint, guess the solution</h2><p>The largest n that finishes in about one second, at 10 crore (10⁸) simple steps per second. Bars are on a log scale.</p><div class="lim" id="lim"></div></section>
+<footer class="band" id="foot"><h3>What is exact and what is simplified</h3><p>The Java runs in a small interpreter inside this page. Values, hash buckets and heap order follow Java’s rules. Sizes follow a 64-bit HotSpot JVM with compressed references: 12-byte object header, 16-byte array header, 4-byte references. Addresses are simulated, because a real JVM hides them and the garbage collector moves objects. Frame size is an estimate. Strings and boxed numbers are drawn in place to keep the picture readable, although they are heap objects too.</p><p>Not supported yet: try/catch, inheritance, interfaces, streams, records and threads.</p></footer>
+</main>
+<script src="engine.js"></script>
+<script src="lessons.js"></script>
+<script src="roadmap.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
