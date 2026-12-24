@@ -1,7 +1,9 @@
 -- The backend creates these tables by itself on its first request (see lib/db.js). This file is for reading.
 create table if not exists users (
   id bigserial primary key,
-  github_id bigint not null unique,
+  github_id bigint unique,                  -- only for people who sign in with GitHub
+  pass text,                                -- salted scrypt hash, never the password
+  recovery text,                            -- hash of the code that replaces a forgotten password
   handle text unique,                       -- used in the share link: /u/handle
   name text not null,
   avatar text,
@@ -34,4 +36,10 @@ create table if not exists solved (
   lesson text not null,
   at timestamptz not null default now(),
   primary key (user_id, lesson)
+);
+-- counts tries, against password guessing. Old rows are deleted
+create table if not exists attempts (
+  key text primary key,
+  count int not null,
+  until timestamptz not null
 );

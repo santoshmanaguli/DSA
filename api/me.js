@@ -1,11 +1,11 @@
-import { q, ready } from '../lib/db.js';
+import { github, q, ready } from '../lib/db.js';
 import { Bad, json, route } from '../lib/http.js';
 import { NAME } from '../lib/leetcode.js';
 import { must, stop, user } from '../lib/session.js';
 import { practice } from '../lib/view.js';
-const own = u => ({ handle: u.handle, name: u.name, avatar: u.avatar, headline: u.headline, public: u.public, leetcode: u.leetcode, leetcodeOk: u.leetcode_ok });
+const own = u => ({ github: !!u.github_id, handle: u.handle, name: u.name, avatar: u.avatar, headline: u.headline, public: u.public, leetcode: u.leetcode, leetcodeOk: u.leetcode_ok });
 export default route({
-  GET: async (req, res) => { const u = await user(req); json(res, 200, u ? { ready: true, user: own(u), ...await practice(u.id) } : { ready: ready(), user: null }); },
+  GET: async (req, res) => { const u = await user(req); json(res, 200, u ? { ready: true, user: own(u), ...await practice(u.id) } : { ready: ready(), github: github(), user: null }); },
   PATCH: async (req, res) => {
     const u = await must(req), d = req.data, n = { headline: u.headline, public: u.public, leetcode: u.leetcode, ok: u.leetcode_ok };
     if ('headline' in d) { if (typeof d.headline !== 'string') throw new Bad(400, 'The headline must be text'); n.headline = d.headline.replace(/\s+/g, ' ').trim().slice(0, 120); }

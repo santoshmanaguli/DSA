@@ -45,7 +45,16 @@ function detect(s) { const q = {}; for (const k in MARK) q[k] = MARK[k].filter(r
 store.days = store.days || {}; store.todo = store.todo || {}; let walk = 0, from = 0, keysN = 0;
 const BIT = { traced: 1, coded: 2, solved: 4 }, today = () => new Date().toLocaleDateString('en-CA');
 /* sends practice to your account, if you are signed in. The server decides the date */
-const send = d => { let on = 0; try { on = localStorage.getItem('dsa-signed'); } catch (e) { } if (on) fetch('api/event', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }).then(r => { if (r.status === 401) localStorage.removeItem('dsa-signed'); }).catch(() => { }); };
+const signed = () => { try { return localStorage.getItem('dsa-signed'); } catch (e) { return null; } }, later = d => { store.queue = [...(store.queue || []), d].slice(-300); save(); };
+const send = d => { if (signed()) return fetch('api/event', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }).then(r => { if (r.status === 401) localStorage.removeItem('dsa-signed'); else if (r.status >= 500) later(d); }).catch(() => later(d)); };
+/* a finished Backend or System design topic counts as practice too */
+const topicDone = id => { const d = store.days[today()] = store.days[today()] || {}; d[id] = 5; save(); send({ kind: 'solved', lesson: id }); };
+/* your account: sends what could not be sent before, then takes over what you did on other devices */
+async function account() {
+  let d; try { const Q = store.queue || []; store.queue = []; for (const x of Q) await send(x); if (Q.length) save(); const r = await fetch('api/me'); if (!r.ok) return; d = await r.json(); } catch (e) { return; } if (!d.ready && !d.user) return; const a = $('acct'); a.hidden = false; setIcon(a, d.user ? 'user' : 'lock', d.user ? esc(d.user.name) : 'Sign in'); a.href = 'progress.html#account'; a.setAttribute('aria-label', d.user ? `Your account, ${d.user.name}` : 'Sign in or create an account');
+  try { if (d.user) localStorage.setItem('dsa-signed', '1'); else localStorage.removeItem('dsa-signed'); } catch (e) { } if (!d.user || store.queue.length) return; const was = JSON.stringify([store.done, store.seen]); store.done = d.solved.filter(x => LESSONS.some(l => l.id === x)); for (const k in store.seen) delete store.seen[k]; for (const x of d.solved) if (x.includes('/')) store.seen[x] = 1; if (JSON.stringify([store.done, store.seen]) === was) return; save();
+  if (where() === 'home') home(); else { nav(); if (!PARTS[page]) { mark(); todo(); } }
+}
 function did(kind) { const id = L === MINE ? 'my-code' : L.id, d = store.days[today()] = store.days[today()] || {}, was = d[id] || 0; if (was & BIT[kind]) return; d[id] = was | BIT[kind]; save(); if (id !== 'my-code' || kind === 'coded') send({ kind, lesson: id }); }
 const bestI = () => L.best > 0 ? L.best : L.ways.length > 1 ? 1 : 0;
 /* watching counts after 25 steps forward, or when you reach the end */
@@ -72,7 +81,7 @@ store.seen = store.seen || {}; const PARTS = { backend: 1, system: 1 }, where = 
 const goDsa = () => { const F = ROAD.flatMap(r => r.ids).map(byId), was = byId(store.last); open(was && was !== MINE ? was : F.find(l => !okId(l)) || F[0], 1); scrollTo(0, 0); };
 function concept(k, push, want) {
   stop(); leave(); const undone = IDEAS.find(x => x[0] !== k && !store[x[0]]), nx = ROAD.flatMap(r => r.ids).map(byId).find(l => !okId(l)) || byId(ROAD[0].ids[0]), ctx = { hl, esc, byId, next: nx, done: () => { if (!store[k]) { store[k] = 1; save(); nav(); } } };
-  page = k; document.body.classList.add('home', 'big0'); if (PARTS[k]) { if (want) SYSTEM.go(k, want); SYSTEM.render($('home'), { ...ctx, seen: store.seen, save, nav }, k); } else if (k === 'bigo') BIGO.render($('home'), ctx, want); else HASHING.render($('home'), ctx); if (undone && !PARTS[k]) $('home').querySelector('.nextup').outerHTML = `<div class="nextup"><div><span>After this page</span><b>${undone[1]}</b></div><button class="go" data-idea="${undone[0]}" data-from="${k}">Continue</button></div>`;
+  page = k; document.body.classList.add('home', 'big0'); if (PARTS[k]) { if (want) SYSTEM.go(k, want); SYSTEM.render($('home'), { ...ctx, seen: store.seen, save, nav, topic: topicDone }, k); } else if (k === 'bigo') BIGO.render($('home'), ctx, want); else HASHING.render($('home'), ctx); if (undone && !PARTS[k]) $('home').querySelector('.nextup').outerHTML = `<div class="nextup"><div><span>After this page</span><b>${undone[1]}</b></div><button class="go" data-idea="${undone[0]}" data-from="${k}">Continue</button></div>`;
   $('mine').setAttribute('aria-pressed', false); nav(); if (push) { try { history.replaceState(null, '', HASHES[k]); } catch (e) { location.hash = HASHES[k]; } } scrollTo(0, 0);
 }
 function home(push) {
@@ -406,4 +415,5 @@ addEventListener('hashchange', () => { if (location.hash === '#start') return ho
 if (document.fonts) document.fonts.ready.then(wire);
 view(store.detail); langs(); const d0 = store.draft; { const h = byId(location.hash.slice(1)), was = store.last; open(h || byId(store.last) || byId(ROAD[0].ids[0])); if (!h) { store.last = was; save(); const w = Object.keys(HASHES).find(k => HASHES[k] === location.hash); if (w) concept(w); else home(); } }
 if (d0 && d0[0] === ekey(lang()) && d0[1].trim() !== rows.map(r => r.t).join('\n').trim()) { showEdit(true); $('ed').value = d0[1]; typing(); }
+if (location.protocol.startsWith('http')) account();
 }
