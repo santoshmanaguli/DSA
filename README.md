@@ -20,6 +20,8 @@ It is a static site with no build step. Open it with any static server, for exam
 | `csharp.js` | C# parser and interpreter, for pasted C# |
 | `jsengine.js` | Runs pasted JavaScript and TypeScript in a Web Worker and records memory |
 | `vendor.js` | acorn and sucrase (both MIT), bundled. Loaded only for pasted JavaScript and TypeScript |
+| `bigo.js` | The page about time and space complexity |
+| `hashing.js` | The page about arrays, Map, Set and the four patterns |
 | `labworker.js` | Runs the growth lab in a background thread |
 | `app.js` | The page: code panel, memory drawing, growth lab, quiz |
 | `sans.woff2`, `mono.woff2` | Schibsted Grotesk and JetBrains Mono (both SIL Open Font License) |
