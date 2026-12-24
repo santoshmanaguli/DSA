@@ -24,6 +24,7 @@ It is a static site with no build step. Open it with any static server, for exam
 | `hashing.js` | The page about arrays, Map, Set and the four patterns |
 | `system.js` | The Backend and System design parts, and the lab for building a system |
 | `icons.js` | The icon set |
+| `theme.js` | Light and dark: follows the system, or the button |
 | `plain.js` | The simple sentences for each step |
 | `labworker.js` | Runs the growth lab in a background thread |
 | `app.js` | The page: code panel, memory drawing, growth lab, quiz |
