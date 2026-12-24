@@ -42,6 +42,7 @@ Vercel functions in `api/` (Singapore), shared code in `lib/`, Postgres (Neon, S
 | `POST /api/reset` | a new password with the recovery code. Ends all old sessions |
 | `GET`, `PATCH`, `DELETE /api/me` | your data, your settings, delete your account |
 | `POST /api/event` | one practice event. The server sets the date |
+| `GET`, `POST /api/save` | your code, checklists and settings. Only changes are sent |
 | `GET /api/profile?u=name` | a shared page, only if its owner turned it on |
 | `GET /api/leetcode?u=name` | public LeetCode numbers, cached for 30 minutes |
 | `POST /api/verify` | confirms that a LeetCode account is yours |

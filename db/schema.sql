@@ -43,3 +43,11 @@ create table if not exists attempts (
   count int not null,
   until timestamptz not null
 );
+-- your code (code:…), checklists (todo:…) and settings (set:…)
+create table if not exists saves (
+  user_id bigint not null references users(id) on delete cascade,
+  key text not null,
+  value text not null,
+  at timestamptz not null default now(),
+  primary key (user_id, key)
+);
