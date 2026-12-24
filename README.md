@@ -1,7 +1,7 @@
 # DSA
 learning DSA -
 
-## DSA lab
+## Interview labs
 
 Live at https://dsa-memory-lab.vercel.app
 
