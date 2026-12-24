@@ -25,3 +25,20 @@ It is a static site with no build step. Open it with any static server, for exam
 | `sans.woff2`, `mono.woff2` | Schibsted Grotesk and JetBrains Mono (both SIL Open Font License) |
 
 Addresses are simulated. Object sizes follow a 64-bit HotSpot JVM, Node.js 22 (64-bit V8) and 64-bit .NET 8.
+
+### Backend
+
+Vercel functions in `api/`, shared code in `lib/`, Postgres (Neon) for data, GitHub for sign-in. The site works without it: then progress stays in the browser.
+
+| Address | Work |
+|---|---|
+| `GET /api/leetcode?u=name` | public LeetCode numbers, cached for 30 minutes |
+| `GET /api/login`, `GET /api/callback`, `POST /api/logout` | sign in with GitHub, sign out |
+| `GET`, `PATCH`, `DELETE /api/me` | your data, your settings, delete your account |
+| `POST /api/event` | one practice event. The server sets the date |
+| `POST /api/verify` | confirms that a LeetCode account is yours |
+| `GET /api/profile?u=name` | a shared page, only if its owner turned it on |
+
+Accounts switch on when these settings exist in Vercel: `DATABASE_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. The tables (see `db/schema.sql`) are made on the first request.
+
+`npm test` runs the backend tests with an in-memory Postgres. Run `npm run topics` after you change the list of problems.

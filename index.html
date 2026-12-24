@@ -22,7 +22,7 @@ code,.m{font-family:var(--mono)}.soft{color:var(--soft)}[hidden]{display:none!im
 /* problem list */
 #side{position:sticky;top:0;height:100dvh;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column}
 .brand{padding:18px 18px 14px;display:grid;gap:12px}.brand h1{font-weight:800;font-size:25px;line-height:1.1;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}.brand svg{flex:none}
-#mine{background:var(--pick);color:var(--onpick);border-color:transparent;font-weight:600}#mine[aria-pressed=true]{background:var(--tint);color:var(--ink);border-color:var(--pick)}
+#start{background:var(--pick);color:var(--onpick);border-color:transparent;font-weight:600}#start[aria-pressed=true],#mine[aria-pressed=true]{background:var(--tint);color:var(--ink);border-color:var(--pick);font-weight:600}#mypage{color:var(--pick);font-weight:600;text-underline-offset:3px;padding:3px 2px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:9px;padding:3px}.seg button{border:0;background:none;min-height:36px;border-radius:7px;color:var(--soft)}.seg [aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px #171d3833}
 #list{overflow-y:auto;flex:1;padding:0 10px 14px;scrollbar-width:thin}
 #list button{display:flex;width:100%;text-align:left;border:0;background:none;align-items:center;gap:9px;line-height:1.25}
@@ -30,7 +30,8 @@ code,.m{font-family:var(--mono)}.soft{color:var(--soft)}[hidden]{display:none!im
 .pr{min-height:38px!important;padding:6px 8px 6px 14px!important;border-radius:8px!important}#list .pr:hover{background:var(--bg)}#list .pr[aria-current=true]{background:var(--tint);font-weight:600}
 .pr i{flex:none;width:17px;height:17px;border:1.5px solid var(--soft);border-radius:50%;font:700 11px/14px "Schibsted Grotesk",sans-serif;text-align:center;color:transparent;opacity:.65}.pr.ok i{background:#177a4f;border-color:#177a4f;color:#fff;opacity:1}
 .prog{padding:12px 18px 16px;border-top:1px solid var(--line);font-size:14.5px;color:var(--soft)}.prog div{height:6px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}.prog b{display:block;height:100%;background:#177a4f;border-radius:3px}
-#menu,#shut,#shade{display:none}
+#menu,#menu2,#shut,#shade{display:none}
+
 
 /* lesson head */
 main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
@@ -40,7 +41,7 @@ main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
 #note{margin:9px 0 13px;color:var(--soft);max-width:100ch}
 
 /* workbench: code, what happened, memory. All on one screen */
-.bench{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,12fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;height:clamp(490px,calc(100dvh - 262px),1000px)}
+.bench{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,12fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;height:clamp(490px,calc(100dvh - 314px),1000px)}
 .codebox,.stage,.now,#side{contain:layout paint style}.read2{content-visibility:auto;contain-intrinsic-size:auto 600px}
 .codebox{background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}.bar button{min-height:36px;padding:0 11px}.langs{display:flex;margin-right:auto}.langs button{border:0;background:none;color:var(--soft);border-radius:7px;padding:0 8px}.langs [aria-pressed=true]{background:var(--tint);color:var(--ink);font-weight:600}#run{background:var(--pick);color:var(--onpick);border-color:transparent;font-weight:600}
@@ -84,6 +85,15 @@ main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
 #seek::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--now) var(--p,0%),var(--line) var(--p,0%))}#seek::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--now) var(--p,0%),var(--line) var(--p,0%))}
 #seek::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-6px;border-radius:50%;background:var(--now);border:3px solid var(--ink)}#seek::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--now);border:3px solid var(--ink)}
 
+/* start page and checklist */
+#home,.top2{display:none}.home #home{display:block}.home #work,.home .ctl,.home #why,.home #idea,.home #lab,.home #limits,.home #foot{display:none}
+#home{max-width:900px;margin-inline:0;padding:34px 0 70px}#home h2{font-size:clamp(30px,3.6vw,44px);font-weight:800;letter-spacing:-.03em;line-height:1.08}.lead{font-size:18px;color:var(--soft);max-width:62ch;margin:12px 0 22px}#home h3{font-size:20px;margin:38px 0 12px}
+.nextup{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;background:var(--stage);color:#fff;border-radius:16px;padding:20px 24px}.nextup span{display:block;color:var(--dim);font-size:15px}.nextup b{font-size:24px;letter-spacing:-.015em;line-height:1.25}.nextup .go{background:var(--now);color:#1a1d2e;border:0;font-weight:700;font-size:17px;min-height:52px;padding:0 26px}
+.how{margin:0;padding-left:24px;display:grid;gap:8px;max-width:72ch}.how li::marker{font-weight:700}
+.path{list-style:none;margin:0;padding:0}.path li+li{border-top:1px solid var(--line)}.path button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:13px 10px;border-radius:10px;line-height:1.35}.path button:hover{background:var(--card)}.path em{display:block;font-style:normal;font-weight:400;color:var(--soft)}.path b{font-size:17px}.path small{font-size:14.5px;color:var(--soft);white-space:nowrap}.path i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-weight:700}.path .at button{background:var(--nowbg)}.path .at i{background:var(--now);border-color:var(--now);color:#1a1d2e}.path .ok i{background:#177a4f;border-color:#177a4f;color:#fff}
+#todo{list-style:none;display:flex;gap:6px;margin:0 0 12px;padding:2px;overflow-x:auto;scrollbar-width:none}#todo li{flex:none}#idea .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr))}#todo button{display:flex;align-items:center;gap:8px;white-space:nowrap;min-height:38px;padding:0 13px 0 8px;font-size:14.5px;background:none;color:var(--soft)}#todo i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;font-style:normal;font-weight:700;font-size:12.5px}#todo .at button{background:var(--nowbg);border-color:var(--now);color:var(--ink);font-weight:600}#todo .at i{background:var(--now);border-color:var(--now);color:#1a1d2e}#todo .ok i{background:#177a4f;border-color:#177a4f;color:#fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.try{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:22px 0;max-width:860px}.try label{font-weight:600}.try input{display:block;width:100%;accent-color:var(--pick);height:34px}.try .lim{margin-top:4px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{color:var(--pick);font-weight:600}
 /* reading part */
 .read2{padding-block:clamp(26px,3.4vw,44px);border-top:1px solid var(--line)}.read2 h2+p{margin-top:6px;max-width:72ch;color:var(--soft)}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;margin-top:20px}.charts svg{width:100%;height:250px;display:block;overflow:visible}.charts text{font:500 13px var(--mono);fill:var(--ink)}
@@ -95,10 +105,10 @@ main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
 @media(max-width:1180px){
 body{grid-template-columns:minmax(0,1fr)}main{padding:0 18px}
 #side{position:fixed;inset:0 auto 0 0;width:min(330px,88vw);z-index:20;visibility:hidden;transform:translateX(-100%);transition:transform .2s,visibility .2s}.open #side{visibility:visible;transform:none}.open #shade{display:block;position:fixed;inset:0;background:#0b1022a6;z-index:15}
-#menu{display:inline-flex;align-items:center;gap:9px;font-weight:600}#menu::before{content:"";width:16px;height:10px;border-block:2px solid;box-shadow:inset 0 0}#shut{display:block;margin-left:auto;font-size:15px}
+.home .top2{display:block;padding-top:16px}#home{padding-top:20px}#menu,#menu2{display:inline-flex;align-items:center;gap:9px;font-weight:600}#menu::before,#menu2::before{content:"";width:16px;height:10px;border-block:2px solid;box-shadow:inset 0 0}#shut{display:block;margin-left:auto;font-size:15px}
 }
 @media(max-width:860px){
-main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 11px}.do{gap:10px}#menu{order:-2}.do{order:-1}.head h2{flex-basis:100%}
+main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 11px}.do{gap:10px}#menu{order:-2}.top2{padding-top:10px}.do{order:-1}.head h2{flex-basis:100%}
 .steps{margin-inline:-14px;padding-inline:14px}.bench{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none}.stage{grid-row:auto;grid-column:auto}#code{max-height:264px}.editing #code,.editing .codebox{max-height:none}#edw{height:340px;flex:none}#edbg,#ed{font-size:16px}.now{height:146px;padding:10px 14px}#mem{overflow:visible}.under .out{max-height:none}
 .ctl{flex-wrap:wrap;gap:6px;padding-top:4px;margin-inline:-14px;padding-inline:14px;border-top:1px solid var(--line)}#seek{order:-2;flex:1 1 calc(100% - 200px);margin:0}.ck{order:-1}#pos{min-width:76px;text-align:right}#pos{order:-1}#first,#last,#speed{display:none}.ctl button{padding:0 12px;min-width:0}#next,#play{flex:1}.ck{font-size:15px}}
 @media(max-width:560px){.mem{grid-template-columns:minmax(0,1fr);gap:16px;padding:12px}#stk{position:static}.read{padding:10px 12px;gap:2px 18px}.langs{flex:1 0 100%;justify-content:space-between}.langs button{padding:0 9px}#bars div{grid-template-columns:minmax(0,118px) minmax(0,1fr) auto;font-size:14px}.lim div{grid-template-columns:92px minmax(0,1fr) auto;padding-inline:6px}}
@@ -107,7 +117,9 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 <body>
 <aside id="side" aria-label="Problems">
   <div class="brand"><h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2b3570"/><path d="M6 8h8v4H6zM6 20h8v4H6zM18 8h8v16h-8z" fill="#a9b3ff"/><path d="M6 14h8v4H6z" fill="#ffbe3d"/></svg>DSA lab<button id="shut">Close</button></h1>
+  <button id="start">Start here</button>
   <button id="mine">Write my own code</button>
+  <a id="mypage" href="progress.html">My progress and calendar</a>
   <input id="find" type="search" placeholder="Find a problem" aria-label="Find a problem">
   <div class="seg" id="mode" role="group" aria-label="Order of problems"><button data-m="road">Roadmap</button><button data-m="growth">Big O</button></div></div>
   <nav id="list" aria-label="Problem list"></nav>
@@ -115,9 +127,12 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 </aside>
 <div id="shade"></div>
 <main>
+<div class="band top2"><button id="menu2" aria-controls="side">Problems</button></div>
+<section class="band" id="home" aria-label="Start here"></section>
 <section class="band" id="work">
   <div class="head"><button id="menu" aria-expanded="false" aria-controls="side">Problems</button><h2 id="title"></h2><div class="big" id="big"></div><div class="do"><a id="lc" rel="noopener" target="_blank">LeetCode</a><button id="solved"></button></div></div>
   <div class="steps" id="steps" role="group" aria-label="Solutions, slowest first"></div><p id="note"></p>
+  <ol id="todo" aria-label="What to do on this problem"></ol>
   <div class="bench" id="bench">
     <div class="codebox">
       <div class="bar"><div class="langs" id="langs" role="group" aria-label="Language"></div><button id="run" hidden>Done</button><button id="edit">Edit</button><button id="reset" hidden>Reset</button><button id="copy">Copy</button></div>
@@ -137,6 +152,7 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 <div class="band ctl"><button id="first" aria-label="First step">⏮&#xFE0E;</button><button id="prev">Back</button><button id="next">Next</button><button id="play">Play</button><button id="over" title="Run the current call to its end">Skip call</button><button id="last" aria-label="Last step">⏭&#xFE0E;</button>
   <input type="range" id="seek" min="0" value="0" aria-label="Step"><span id="pos"></span>
   <select id="speed" aria-label="Speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="250">Fast</option></select><label class="ck"><input type="checkbox" id="quiz">Quiz me</label></div>
+<section class="band read2" id="idea" hidden></section>
 <section class="band read2" id="why"></section>
 <section class="band read2" id="lab"><h2>Growth lab</h2><p id="labp"></p><div class="charts" id="charts"></div><div class="lim" id="bars"></div></section>
 <section class="band read2" id="limits"><h2>Read the constraint, guess the solution</h2><p>The largest n that finishes in about one second, at 10 crore (10⁸) simple steps per second. Bars are on a log scale.</p><div class="lim" id="lim"></div></section>

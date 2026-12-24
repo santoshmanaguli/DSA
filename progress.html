@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My progress, DSA lab</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Practice calendar, LeetCode numbers and topics covered.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23161c3a'/%3E%3Cpath d='M6 8h8v4H6zM6 20h8v4H6zM18 8h8v16h-8z' fill='%23a9b3ff'/%3E%3Cpath d='M6 14h8v4H6z' fill='%23ffbe3d'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Schibsted Grotesk";src:url(sans.woff2) format("woff2");font-weight:400 900;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#eef1f8,#0e1326);--card:light-dark(#fff,#171e38);--ink:light-dark(#171d38,#eceffa);--soft:light-dark(#535c7c,#a6afcf);--line:light-dark(#d5daea,#2c3558);--pick:light-dark(#3a45c4,#a9b3ff);--onpick:light-dark(#fff,#10163a);--none:light-dark(#dde2f0,#252d4e);--ok:light-dark(#177a4f,#5fd39b);--now:#ffbe3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:0 22px 60px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.025em;line-height:1.1}h2{font-size:22px;letter-spacing:-.015em}[hidden]{display:none!important}
+a{color:var(--pick);font-weight:600;text-underline-offset:3px}button,input{font:500 15.5px "Schibsted Grotesk",system-ui,sans-serif;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;min-height:44px;padding:0 15px}button{cursor:pointer}button:hover{border-color:var(--pick)}button.go,a.go{background:var(--pick);color:var(--onpick);border-color:transparent;font-weight:600}a.go{display:inline-flex;align-items:center;min-height:46px;border-radius:9px;padding:0 18px;text-decoration:none}:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:16px 0;justify-content:space-between}.bar strong{font-weight:800;font-size:19px;letter-spacing:-.02em}
+.who{display:flex;gap:18px;align-items:center;padding:18px 0 6px}.who img{width:72px;height:72px;border-radius:50%;background:var(--none)}.who p{color:var(--soft);font-size:18px}.links{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}
+.sum{font-size:clamp(20px,2.6vw,25px);line-height:1.35;letter-spacing:-.012em;margin:20px 0 26px;max-width:34em}.sum b{font-weight:800}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}.sub{color:var(--soft);margin-top:3px}.soft{color:var(--soft)}
+.cal{overflow-x:auto;margin-top:14px;scrollbar-width:thin}.cal svg{display:block}.cal text{font:500 12.5px "Schibsted Grotesk",sans-serif;fill:var(--soft)}.key{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14.5px;color:var(--soft);margin-top:10px}.key span{display:inline-flex;gap:4px;align-items:center}.key i{width:13px;height:13px;border-radius:3px;display:inline-block}
+.lc{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:16px}.lc b{font-weight:600;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.track{height:8px;border-radius:4px;background:var(--none);overflow:hidden;margin-top:5px}.track i{display:block;height:100%;border-radius:4px;background:var(--pick)}.track i.full{background:var(--ok)}
+.tops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:15px 34px;margin-top:16px}.tops div>b{font-weight:600;display:flex;justify-content:space-between}.tops span{color:var(--soft);font-weight:400}
+.rec{list-style:none;margin:14px 0 0;padding:0}.rec li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line)}.rec span{color:var(--soft);white-space:nowrap}
+form,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:14px}label{font-weight:600;display:grid;gap:4px;flex:1 1 240px}label input{width:100%;font-weight:400}.sw{display:flex;gap:11px;align-items:center;cursor:pointer;flex:1 1 100%}.sw input{width:22px;min-height:22px;height:22px;accent-color:var(--pick);flex:none}.msg{margin-top:12px;padding:10px 14px;border-radius:9px;background:light-dark(#fff0cc,#4a3b16)}.msg.bad{background:light-dark(#ffe0e0,#5a1c28)}code{font-family:"JetBrains Mono",monospace;font-size:.93em;overflow-wrap:anywhere}.tag{display:inline-block;color:var(--ok);font-weight:600;font-size:15px}.quiet button{background:none;color:var(--soft)}
+@media(max-width:620px){main{padding:0 14px 40px}section{padding:16px}.lc{grid-template-columns:1fr;gap:12px}.who img{width:56px;height:56px}}
+@media print{:root{color-scheme:light}body{background:#fff}.bar,.noprint{display:none!important}section{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main id="app"><p style="padding:60px 0">Loading…</p></main>
+<script type="module" src="progress.js"></script>
+</body>
+</html>

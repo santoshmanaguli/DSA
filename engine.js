@@ -426,7 +426,9 @@ class VM {
     else this.note(this.M.start);
     if (m.ctor || this.stack.length > 0) this.snap('call', m.line);
     const r = this.exec(m.body);
-    const v = r && r.ret ? r.ret : VOID;
+    let v = r && r.ret ? r.ret : VOID;
+    /* half-written code in the live editor: a method with no return yet gives 0, false or null, so you still see the rest */
+    if (v === VOID && this.o.lax && m.type && !['void', 'var'].includes(tn(m.type))) { const t = tn(m.type); v = m.type.dims ? NULL : { int: I(0), long: L(0), double: D(0), boolean: B(false), bool: B(false), char: V('char', 0) }[t] || NULL; this.o.lax(m.name); }
     if (!r) { this.note(this.stack.length === 1 ? 'main is finished. The program ends and all its memory is released.' : `${f.name} is finished. Its frame is popped and its locals disappear.`); this.snap('ret', m.body.end); }
     this.temps.length = nt; this.stack.pop();
     if (this.stack.length && v !== VOID && !this.quiet) this.note(`${m.name}(…) handed back ${this.show(v)} and its frame was popped.`);
