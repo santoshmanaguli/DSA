@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const CL = ['1', 'log n', 'n', 'n log n', 'n²', '2ⁿ', 'n!'], PAL = ['#6fb7ff', '#ffc24b', '#7fe0a8', '#ff9ec7', '#c8b0ff', '#5fdcd8', '#ffab80', '#d6e36b'];
+const CL = ['1', 'log n', 'n', 'n log n', 'n²', '2ⁿ', 'n!'], PAL = ['var(--ink)'];
 const col = id => PAL[(id - 1) % PAL.length], hex = DSA.hex;
 const START = `class Solution {
     public int maxProfit(int[] prices) {
@@ -178,7 +178,7 @@ function pointers(name, st, len, only) {
   for (const v of f.vars) if (v.v.k === 'int' && (known.has(v.n) || (only && known.size && POINT.test(v.n)))) { const n = +v.v.s; if (n >= 0 && n < len) (out[n] = out[n] || []).push(v.n); } return out;
 }
 function cells(o, all, tch, pt = {}, lbl = i => i) {
-  const M = 48, n = o.cells.length; return `<div class="cells">${o.cells.slice(0, M).map((c, i) => `<div class="cell ${tch[o.id + ':' + i] || ''}"><s>${lbl(i)}</s><b>${val(c, all)}</b>${pt[i] ? `<em>▲${esc(pt[i].join(' '))}</em>` : ''}</div>`).join('')}${n > M ? `<span class="nul">… ${n - M} more</span>` : ''}${n ? '' : '<span class="nul">no items</span>'}</div>`;
+  const M = 48, n = o.cells.length; return `<div class="cells">${o.cells.slice(0, M).map((c, i) => `<div class="cell ${tch[o.id + ':' + i] || ''}"><s>${lbl(i)}</s><b>${val(c, all)}</b>${pt[i] ? `<em data-p="${esc(pt[i].join(' '))}">▲${esc(pt[i].join(' '))}</em>` : ''}</div>`).join('')}${n > M ? `<span class="nul">… ${n - M} more</span>` : ''}${n ? '' : '<span class="nul">no items</span>'}</div>`;
 }
 function nodeClass(t, o) { if (R.shape) { const h = R.shape[t], k = h && Object.keys(h.d); return !!h && (!o || t !== 'Object' || k.every(n => o.fields.some(f => f.n === n)) && (k.length > 0)); } const c = cls && cls[t]; if (!c) return false; const has = x => x.name === t || (x.args || []).some(has); return c.fields.some(f => !f.isStatic && has(f.type)); }
 function drawNodes(t, ns, all, st, tch) {
@@ -191,16 +191,16 @@ function drawNodes(t, ns, all, st, tch) {
   else ns.forEach(n => P[n.id] = [x++, 0]);
   const X = id => 40 + P[id][0] * W, Y = id => 42 + P[id][1] * 78, vars = {}; const f = st.frames[st.frames.length - 1];
   if (f) { for (const v of [...f.vars, ...(f.self ? [{ n: 'this', v: f.self }] : [])]) if (v.v.k === 'ref' && ids.has(v.v.id)) (vars[v.v.id] = vars[v.v.id] || []).push(v.n); }
-  const lines = E.map(([a, b, l]) => { const x1 = X(a), x2 = X(b), y1 = Y(a), y2 = Y(b), c = back(l) ? '#8f9ac8' : '#fff'; let d; if (y1 !== y2) d = `M${x1} ${y1 + 17}L${x2} ${y2 - 19}`; else if (a === b) d = `M${x1 + 8} ${y1 + 17}q14 24 -16 2`; else if (x2 - x1 === W && !back(l)) d = `M${x1 + 23} ${y1}L${x2 - 25} ${y2}`; else { const h = 24 + Math.min(20, Math.abs(x2 - x1) / 12); d = `M${x1} ${y1 + 17}C${x1} ${y1 + 17 + h} ${x2} ${y2 + 17 + h} ${x2} ${y2 + 20}`; } return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2" ${back(l) ? 'stroke-dasharray="4 4"' : ''} marker-end="url(#ah)"/>` + (y1 !== y2 && !/left|right/.test(l) ? `<text x="${(x1 + x2) / 2 + 12}" y="${(y1 + y2) / 2 + 4}" style="fill:#ffbe3d">${esc(l)}</text>` : ''); }).join('');
+  const lines = E.map(([a, b, l]) => { const x1 = X(a), x2 = X(b), y1 = Y(a), y2 = Y(b), c = back(l) ? 'var(--edge)' : 'var(--ink)'; let d; if (y1 !== y2) d = `M${x1} ${y1 + 17}L${x2} ${y2 - 19}`; else if (a === b) d = `M${x1 + 8} ${y1 + 17}q14 24 -16 2`; else if (x2 - x1 === W && !back(l)) d = `M${x1 + 23} ${y1}L${x2 - 25} ${y2}`; else { const h = 24 + Math.min(20, Math.abs(x2 - x1) / 12); d = `M${x1} ${y1 + 17}C${x1} ${y1 + 17 + h} ${x2} ${y2 + 17 + h} ${x2} ${y2 + 20}`; } return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2" ${back(l) ? 'stroke-dasharray="4 4"' : ''} marker-end="url(#ah)"/>` + (y1 !== y2 && !/left|right/.test(l) ? `<text x="${(x1 + x2) / 2 + 12}" y="${(y1 + y2) / 2 + 4}" style="fill:#ffbe3d">${esc(l)}</text>` : ''); }).join('');
   const w = Math.max(1, x) * W + 10, h = 42 + (H - 1) * 78 + 72;
-  return `<div class="draw"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t)} objects and their links"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>${lines}${ns.map(n => { const p = n.fields.filter(q => !['ref', 'null', 'boolean', 'unset'].includes(q.v.k)).slice(0, 2).map(q => q.v.s).join(':'); const flag = n.fields.find(q => q.v.k === 'boolean' && q.v.s === 'true'); return `<g opacity="${n.dead ? .4 : 1}"><rect x="${X(n.id) - 23}" y="${Y(n.id) - 17}" width="46" height="34" rx="6" fill="${tch['w' + n.id] ? '#8a6410' : '#161c3a'}" stroke="${col(n.id)}" stroke-width="${flag ? 5 : 2}"/><text x="${X(n.id)}" y="${Y(n.id) + 5}">${esc(p || (flag ? '✓' : '·'))}</text>${vars[n.id] ? `<text x="${X(n.id)}" y="${Y(n.id) - 23}" style="fill:#ffbe3d;font-size:13px">${esc(vars[n.id].join(','))}</text>` : ''}</g>`; }).join('')}</svg></div>`;
+  return `<div class="draw"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(t)} objects and their links"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>${lines}${ns.map(n => { const p = n.fields.filter(q => !['ref', 'null', 'boolean', 'unset'].includes(q.v.k)).slice(0, 2).map(q => q.v.s).join(':'); const flag = n.fields.find(q => q.v.k === 'boolean' && q.v.s === 'true'); return `<g opacity="${n.dead ? .4 : 1}"><rect x="${X(n.id) - 23}" y="${Y(n.id) - 17}" width="46" height="34" rx="6" fill="${tch['w' + n.id] ? 'var(--now)' : 'var(--stage)'}" stroke="${col(n.id)}" stroke-width="${flag ? 5 : 2}"/><text x="${X(n.id)}" y="${Y(n.id) + 5}"${tch['w' + n.id] ? ' style="fill:var(--onnow);stroke:var(--now)"' : ''}>${esc(p || (flag ? '✓' : '·'))}</text>${vars[n.id] ? `<text x="${X(n.id)}" y="${Y(n.id) - 23}" data-p="${esc(vars[n.id].join(' '))}" style="fill:var(--ink);font-size:13px">${esc(vars[n.id].join(','))}</text>` : ''}</g>`; }).join('')}</svg></div>`;
 }
 const isArr = o => o.kind === 'arr' || !!o.js;
 function heapHtml(st) {
   const easy = plain(); if (easy) st = { ...st, heap: st.heap.filter(o => !o.dead), collected: 0 };
   const all = {}, tch = {}; st.heap.forEach(o => all[o.id] = o); for (const t of st.touch) { const k = t.id + ':' + t.i; if (tch[k] !== 'w') tch[k] = t.w ? 'w' : 'r'; if (t.w) tch['w' + t.id] = 1; }
   const f = st.frames[st.frames.length - 1], names = {}; if (f) for (const v of f.vars) if (v.v.k === 'ref') (names[v.v.id] = names[v.v.id] || []).push(v.n); if (easy && f && f.self && f.self.k === 'ref') (names[f.self.id] = names[f.self.id] || []).push('this'); const html = [];
-  if (f) for (const v of f.vars) if (v.v.k === 'str' && idx[f.m]?.[v.n] && v.v.s.length) html.push(`<div class="ob" style="--c:#a2a8b0"><header>${esc(v.n)} <span>${easy ? 'text' : `String, ${v.v.s.length} characters`}</span></header>${cells({ id: 0, cells: [...v.v.s].map(s => ({ k: 'x', s })) }, all, {}, pointers(v.n, st, v.v.s.length, true))}</div>`);
+  if (f) for (const v of f.vars) if (v.v.k === 'str' && idx[f.m]?.[v.n] && v.v.s.length) html.push(`<div class="ob" style="--c:var(--edge)"><header>${esc(v.n)} <span>${easy ? 'text' : `String, ${v.v.s.length} characters`}</span></header>${cells({ id: 0, cells: [...v.v.s].map(s => ({ k: 'x', s })) }, all, {}, pointers(v.n, st, v.v.s.length, true))}</div>`);
   const inner = new Set(), nodes = {};
   for (const o of st.heap) { if (o.cells && isArr(o)) { const k = o.cells.filter(c => c.k === 'ref'); if (k.length && k.every(c => all[c.id] && isArr(all[c.id]))) { o.rows = 1; k.forEach(c => inner.add(c.id)); } } if (o.kind === 'obj' && nodeClass(o.title, o)) (nodes[o.title] = nodes[o.title] || []).push(o); }
   for (const t in nodes) if (nodes[t].length <= 60) html.push(drawNodes(t, nodes[t], all, st, tch));
@@ -247,6 +247,15 @@ function patch(el, list) {
   for (let i = 0; i < Math.min(n, old.length); i++) if (old[i] !== list[i]) el.children[i].outerHTML = list[i];
   if (n > old.length) el.insertAdjacentHTML('beforeend', list.slice(old.length).join(''));
 }
+/* pointers slide from their old place to the new one, and a new call drops in. Only transform and opacity move, so it stays fast */
+const calm = matchMedia('(prefers-reduced-motion:reduce)'), marks = () => { const m = {}; for (const e of $('heap').querySelectorAll('[data-p]')) { const b = e.getBoundingClientRect(), k = e.closest('.ob')?.id || 'draw'; for (const n of e.dataset.p.split(' ')) m[k + ' ' + n] = b; } return m; };
+let deep = 0;
+function slide(old, depth) {
+  const ms = timer ? Math.min(240, $('speed').value * .55) : 240, ease = 'cubic-bezier(.2,.7,.2,1)';
+  for (const e of $('heap').querySelectorAll('[data-p]')) { const k = e.closest('.ob')?.id || 'draw', a = e.dataset.p.split(' ').map(n => old[k + ' ' + n]).find(Boolean); if (!a) { e.animate([{ opacity: 0 }, { opacity: 1 }], ms); continue; } const b = e.getBoundingClientRect(), x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top - b.top; if (Math.abs(x) > 1 || Math.abs(y) > 1) e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: ms, easing: ease }); }
+  if (depth !== deep) { const f = $('stack').querySelector('.fr.cur'); if (f) f.animate([{ opacity: .2, transform: `translateY(${depth > deep ? -10 : 10}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: ease }); }
+  $('now').animate([{ opacity: .35 }, { opacity: 1 }], ms * .8);
+}
 function go(n, quiet) {
   const st = R.steps[S = Math.max(0, Math.min(R.steps.length - 1, n))]; if (!st) return; asking = false;
   const top = Math.max(1, ...Object.values(st.hit)), wait = new Set(st.frames.slice(0, -1).map(f => f.line));
@@ -257,12 +266,12 @@ function go(n, quiet) {
   if (plain()) { const T = PLAIN.say(st); $('now').innerHTML = (verdict ? `<p><b>${verdict}</b></p>` : '') + `<p class="first"><b>${cap(num(at))}.</b> ${esc(T[0])}</p>` + T.slice(1).map(x => `<p>${esc(x)}</p>`).join(''); verdict = ''; }
   else $('now').innerHTML = (verdict ? `<p><b>${verdict}</b></p>` : '') + `<p><b>${cap(num(at))}.</b> ${notes.length ? esc(notes[0].t) : 'Done. Nothing in memory changed.'}</p>${notes[0]?.m ? `<div class="m">${esc(notes[0].m)}</div>` : ''}` + notes.slice(1).map(x => `<p>${esc(x.t)}</p>${x.m ? `<div class="m">${esc(x.m)}</div>` : ''}`).join(''); verdict = '';
   $('read').innerHTML = plain() ? '<div>What your code holds right now</div>' : [[st.ops, 'steps of work'], [st.frames.length, st.frames.length === 1 ? 'stack frame' : 'stack frames'], [st.bytes, 'heap bytes in use'], [st.gone + st.collected, 'garbage objects']].map(([a, b]) => `<div><b>${NF.format(a)}</b>${b}</div>`).join('');
-  patch($('stack'), stackHtml(st)); patch($('heap'), heapHtml(st));
+  const moves = !quiet && !calm.matches, old = moves && marks(); patch($('stack'), stackHtml(st)); patch($('heap'), heapHtml(st));
   const o = R.out.slice(0, st.out).join(''); $('out').innerHTML = '<span>Printed output</span>\n' + (esc(o) || '<span>nothing yet</span>');
   $('seek').value = S; $('seek').style.setProperty('--p', S / Math.max(1, R.steps.length - 1) * 100 + '%'); $('seek').setAttribute('aria-valuetext', `Step ${S + 1} of ${R.steps.length}`); $('pos').textContent = `${S + 1} / ${R.steps.length}`; $('prev').disabled = $('first').disabled = !S; $('next').disabled = $('last').disabled = $('over').disabled = S === R.steps.length - 1;
   /* everything is written. Only now read positions, so the browser lays the page out once */
   const e = quiet ? null : K[at - (inEd ? off : 0)]; if (e) { const c = inEd ? $('edw') : $('code'); if (e.offsetTop < c.scrollTop + 30 || e.offsetTop > c.scrollTop + c.clientHeight - 60) c.scrollTop = e.offsetTop - c.clientHeight / 2; }
-  $('now').scrollTop = 0; see(); wire();
+  $('now').scrollTop = 0; see(); wire(); if (moves) slide(old, st.frames.length); deep = st.frames.length;
 }
 /* keep the object that this step touched in view */
 function see() { const m = $('mem'); if (m.scrollHeight <= m.clientHeight + 2) return; const t = m.querySelector('#heap .w, #heap .r')?.closest('.ob'); if (!t) return; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.height > b.height ? a.top - b.top - 8 : a.top < b.top ? a.top - b.top - 12 : a.bottom - b.bottom + 12; }
