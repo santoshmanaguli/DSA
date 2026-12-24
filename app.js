@@ -259,10 +259,12 @@ function stackHtml(st) {
   return F.slice(0, M).map((f, i) => { const d = F.length - 1 - i; return `<div class="fr${i ? '' : ' cur'}"><header>${esc(f.name)}<span>${ln(f.line)}</span></header>${f.self ? `<div class="v"><span>this</span><span>${val(f.self, all)}</span></div>` : ''}${f.vars.filter(v => !(v.n === 'args' && /^main$/i.test(f.m))).map(v => `<div class="v${w.has(d + ':' + v.n) ? ' new' : ''}"><span>${esc(v.n)} <small>${esc(v.t.replace(/<.*>/, ''))}</small></span><span>${val(v.v, all)}</span></div>`).join('')}${f.ret ? `<div class="v new"><span>returns</span><span>${val(f.ret, all)}</span></div>` : ''}</div>`; }).concat(F.length > M ? `<p class="nul">… ${F.length - M} more frames below</p>` : [], st.statics.length ? `<div class="fr"><header>static fields<span>shared</span></header>${st.statics.map(v => `<div class="v"><span>${esc(v.n)}</span><span>${val(v.v, all)}</span></div>`).join('')}</div>` : []);
 }
 let wireH = '', wireT = 0; const wire = () => { wireT = wireT || requestAnimationFrame(() => { wireT = 0; wires(); }); };
+/* the page can be drawn smaller than 100%, but positions are read in real pixels. This is the factor between the two */
+const scale = e => e.offsetWidth ? e.getBoundingClientRect().width / e.offsetWidth : 1;
 function wires() {
   if (plain()) { if (wireH) $('wires').innerHTML = wireH = ''; return; }
-  const s = $('memin').getBoundingClientRect(); let h = '';
-  if (s.width > 480 && innerWidth > 560) document.querySelectorAll('#stack .fr.cur .ref').forEach(r => { const t = $('o' + r.dataset.r); if (!t) return; const a = r.getBoundingClientRect(), b = t.getBoundingClientRect(), x1 = a.right - s.left + 3, y1 = a.top + a.height / 2 - s.top, x2 = b.left - s.left - 2, y2 = b.top + 17 - s.top; h += `<path d="M${x1} ${y1}C${x1 + 22} ${y1} ${x2 - 22} ${y2} ${x2} ${y2}" fill="none" stroke="${col(+r.dataset.r)}" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col(+r.dataset.r)}"/>`; });
+  const s = $('memin').getBoundingClientRect(), z = scale($('memin')); let h = '';
+  if (s.width / z > 480 && innerWidth > 560) document.querySelectorAll('#stack .fr.cur .ref').forEach(r => { const t = $('o' + r.dataset.r); if (!t) return; const a = r.getBoundingClientRect(), b = t.getBoundingClientRect(), x1 = (a.right - s.left) / z + 3, y1 = (a.top + a.height / 2 - s.top) / z, x2 = (b.left - s.left) / z - 2, y2 = (b.top - s.top) / z + 17; h += `<path d="M${x1} ${y1}C${x1 + 22} ${y1} ${x2 - 22} ${y2} ${x2} ${y2}" fill="none" stroke="${col(+r.dataset.r)}" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col(+r.dataset.r)}"/>`; });
   if (wireH !== h) $('wires').innerHTML = wireH = h;
 }
 /* ---- stepping ---- */
@@ -278,8 +280,8 @@ function patch(el, list) {
 const calm = matchMedia('(prefers-reduced-motion:reduce)'), marks = () => { const m = {}; for (const e of $('heap').querySelectorAll('[data-p]')) { const b = e.getBoundingClientRect(), k = e.closest('.ob')?.id || 'draw'; for (const n of e.dataset.p.split(' ')) m[k + ' ' + n] = b; } return m; };
 let deep = 0;
 function slide(old, depth) {
-  const ms = timer ? Math.min(240, $('speed').value * .55) : 240, ease = 'cubic-bezier(.2,.7,.2,1)';
-  for (const e of $('heap').querySelectorAll('[data-p]')) { const k = e.closest('.ob')?.id || 'draw', a = e.dataset.p.split(' ').map(n => old[k + ' ' + n]).find(Boolean); if (!a) { e.animate([{ opacity: 0 }, { opacity: 1 }], ms); continue; } const b = e.getBoundingClientRect(), x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top - b.top; if (Math.abs(x) > 1 || Math.abs(y) > 1) e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: ms, easing: ease }); }
+  const ms = timer ? Math.min(240, $('speed').value * .55) : 240, ease = 'cubic-bezier(.2,.7,.2,1)', z = scale($('heap'));
+  for (const e of $('heap').querySelectorAll('[data-p]')) { const k = e.closest('.ob')?.id || 'draw', a = e.dataset.p.split(' ').map(n => old[k + ' ' + n]).find(Boolean); if (!a) { e.animate([{ opacity: 0 }, { opacity: 1 }], ms); continue; } const b = e.getBoundingClientRect(), x = (a.left + a.width / 2 - b.left - b.width / 2) / z, y = (a.top - b.top) / z; if (Math.abs(x) > 1 || Math.abs(y) > 1) e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: ms, easing: ease }); }
   if (depth !== deep) { const f = $('stack').querySelector('.fr.cur'); if (f) f.animate([{ opacity: .2, transform: `translateY(${depth > deep ? -10 : 10}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: ease }); }
   $('now').animate([{ opacity: .35 }, { opacity: 1 }], ms * .8);
 }
@@ -301,7 +303,7 @@ function go(n, quiet) {
   $('now').scrollTop = 0; see(); wire(); if (moves) slide(old, st.frames.length); deep = st.frames.length;
 }
 /* keep the object that this step touched in view */
-function see() { const m = $('mem'); if (m.scrollHeight <= m.clientHeight + 2) return; const t = m.querySelector('#heap .w, #heap .r')?.closest('.ob'); if (!t) return; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.height > b.height ? a.top - b.top - 8 : a.top < b.top ? a.top - b.top - 12 : a.bottom - b.bottom + 12; }
+function see() { const m = $('mem'); if (m.scrollHeight <= m.clientHeight + 2) return; const t = m.querySelector('#heap .w, #heap .r')?.closest('.ob'); if (!t) return; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), z = scale(m); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.height > b.height ? (a.top - b.top) / z - 8 : a.top < b.top ? (a.top - b.top) / z - 12 : (a.bottom - b.bottom) / z + 12; }
 function fwd() {
   if (asking) return; const n = R.steps[S + 1]; if (!n) return stop();
   if ($('quiz').checked && n.kind === 'cond') { asking = true; stop(); const at = rows.findIndex(r => r.l.includes(n.line)); [...box().children].forEach((d, i) => { d.className = i === at - (inEd ? off : 0) ? 'on' : ''; if (d._s) d._s.c = null; }); $('now').innerHTML = `<p><b>Your turn, ${num(at)}:</b> will <code>${esc(n.csrc)}</code> be true? Use the values below.</p><div><button data-a="true">True</button><button data-a="false">False</button></div>${score[1] ? `<p>${score[0]} of ${score[1]} correct so far</p>` : ''}`; return; }
