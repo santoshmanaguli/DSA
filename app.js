@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const CL = ['1', 'log n', 'n', 'n log n', 'n²', '2ⁿ', 'n!'], PAL = ['var(--ink)'];
+const CL = ['1', 'log n', 'n', 'n log n', 'n²', '2ⁿ', 'n!'], PAL = ['var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p4)', 'var(--p5)', 'var(--p6)'];
 const col = id => PAL[(id - 1) % PAL.length], hex = DSA.hex;
 const START = `class Solution {
     public int maxProfit(int[] prices) {

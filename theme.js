@@ -6,7 +6,7 @@
   function show() {
     if (own) root.dataset.theme = own; else delete root.dataset.theme; const d = dark(), t = `Switch to ${d ? 'light' : 'dark'} mode`;
     document.querySelectorAll('.theme').forEach(b => { b.innerHTML = `<svg class="ic" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="${d ? P.sun : P.moon}"/></svg>`; b.title = t; b.setAttribute('aria-label', t); });
-    let m = document.querySelector('meta[name=theme-color]'); if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.append(m); } m.content = d ? '#000000' : '#ffffff';
+    let m = document.querySelector('meta[name=theme-color]'); if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.append(m); } m.content = d ? '#090d16' : '#f8fafc';
   }
   /* choosing what the system already has means: follow the system again */
   function turn() { const to = dark() ? 'light' : 'dark'; own = to === (sys.matches ? 'dark' : 'light') ? null : to; try { if (own) localStorage.setItem(KEY, own); else localStorage.removeItem(KEY); } catch (e) { /* no storage */ } show(); }
