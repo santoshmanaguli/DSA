@@ -1,10 +1,10 @@
 import { q } from '../lib/db.js';
-import { Bad, json, route } from '../lib/http.js';
+import { Bad, json, query, route } from '../lib/http.js';
 import { must } from '../lib/session.js';
-const KEY = /^(code|todo|set):[^\u0000-\u001f]{1,160}$/, MAX = 20000;
+const KEY = /^(code|todo|set|time):[^\u0000-\u001f]{1,160}$/, MAX = 20000;
 /* your code, checklists and settings, one row for each. Only what changed is sent */
 export default route({
-  GET: async (req, res) => { const u = await must(req); json(res, 200, { items: Object.fromEntries((await q(`select key, value from saves where user_id = $1`, [u.id])).map(r => [r.key, r.value])) }); },
+  GET: async (req, res) => { const u = await must(req); json(res, 200, { items: Object.fromEntries((await q(`select key, value from saves where user_id = $1 and ($2 = '' or key like $2)`, [u.id, query(req).get('only') === 'time' ? 'time:%' : ''])).map(r => [r.key, r.value])) }); },
   POST: async (req, res) => {
     const u = await must(req), E = req.data.items && typeof req.data.items === 'object' && !Array.isArray(req.data.items) ? Object.entries(req.data.items) : null; if (!E || E.length > 200) throw new Bad(400, 'Send between 1 and 200 items');
     for (const [k, v] of E) if (!KEY.test(k) || !(v === null || typeof v === 'string')) throw new Bad(400, 'An item is not valid'); else if (v && v.length > MAX) throw new Bad(413, 'One of your programs is too long to save'); const put = E.filter(e => e[1] !== null).map(([k, v]) => [k, v.replaceAll('\u0000', '')]), del = E.filter(e => e[1] === null).map(e => e[0]);

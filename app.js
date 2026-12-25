@@ -42,7 +42,7 @@ const MARK = { java: [/System\.out/, /\bboolean\b/, /\bString\b/, /\.length\(\)|
 function detect(s) { const q = {}; for (const k in MARK) q[k] = MARK[k].filter(r => r.test(s)).length; const g = lang(), ts = /[\w)\]?]\s*:\s*(number|string|boolean|void|any|unknown|ListNode|TreeNode|Map<|Set<|Array<|\[)|^\s*(interface|type|enum) \w+/m.test(s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\{[^{}]*\}(?=\s*[;,)])/g, '')); if (ts && q.js) q.js++; const b = Object.keys(q).sort((x, y) => q[y] - q[x])[0], now = g === 'ts' ? 'js' : g; if (!q[b] || q[now] >= q[b]) return g === 'js' && ts && q.js ? 'ts' : g; return b === 'js' ? (ts ? 'ts' : 'js') : b; }
 
 /* ---- practice days and the checklist ---- */
-store.days = store.days || {}; store.todo = store.todo || {}; let walk = 0, from = 0, keysN = 0;
+store.days = store.days || {}; store.todo = store.todo || {}; store.times = store.times || {}; let walk = 0, from = 0, keysN = 0;
 const BIT = { traced: 1, coded: 2, solved: 4 }, today = () => new Date().toLocaleDateString('en-CA');
 /* sends practice to your account, if you are signed in. The server decides the date */
 const signed = () => { try { return localStorage.getItem('dsa-signed'); } catch (e) { return null; } }, later = d => { store.queue = [...(store.queue || []), d].slice(-300); save(); };
@@ -50,8 +50,8 @@ const send = d => { if (signed()) return fetch('api/event', { method: 'POST', ke
 /* a finished Backend or System design topic counts as practice too */
 const topicDone = id => { const d = store.days[today()] = store.days[today()] || {}; d[id] = 5; save(); send({ kind: 'solved', lesson: id }); };
 /* ---- keeps your code, checklists and settings in your account. SAVED remembers a fingerprint of what the server has, so only changes are sent, and changes made offline are sent later ---- */
-const SETS = ['last', 'lang', 'detail', 'mode', 'bigo', 'hashing', 'draft'], print = s => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = a * 33 ^ c; b = b * 31 + c | 0; } return s.length + '.' + (a >>> 0).toString(36) + (b >>> 0).toString(36); };
-let SAVED = { u: '', m: {} }; const flat = () => { const o = {}; for (const k in store.edits) if (store.edits[k].length <= 20000) o['code:' + k] = store.edits[k]; for (const k in store.todo) if (store.todo[k]) o['todo:' + k] = String(store.todo[k]); for (const k of SETS) if (store[k] != null) { const s = JSON.stringify(store[k]); if (s.length <= 20000) o['set:' + k] = s; } return o; };
+const SETS = ['last', 'lang', 'detail', 'mode', 'bigo', 'hashing', 'draft', 'goal', 'mute'], print = s => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = a * 33 ^ c; b = b * 31 + c | 0; } return s.length + '.' + (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+let SAVED = { u: '', m: {} }; const flat = () => { const o = {}; for (const k in store.edits) if (store.edits[k].length <= 20000) o['code:' + k] = store.edits[k]; for (const k in store.todo) if (store.todo[k]) o['todo:' + k] = String(store.todo[k]); for (const k in store.times) o['time:' + k] = JSON.stringify(store.times[k]); for (const k of SETS) if (store[k] != null) { const s = JSON.stringify(store[k]); if (s.length <= 20000) o['set:' + k] = s; } return o; };
 const keepSaved = () => { try { localStorage.setItem('dsa-saved', JSON.stringify(SAVED)); } catch (e) { } }, status = t => { const e = $('acct').querySelector('small'); if (e && e.textContent !== t) e.textContent = t; };
 function changed() { const now = flat(), d = []; for (const k in now) if (SAVED.m[k] !== print(now[k])) d.push([k, now[k]]); for (const k in SAVED.m) if (!(k in now)) d.push([k, null]); return d; }
 let pushing = null, again = 0;
@@ -62,7 +62,7 @@ async function push(last) {
 }
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(push, 2500); }
 /* puts one saved item into the page's data */
-function putItem(k, v) { const i = k.indexOf(':'), a = k.slice(0, i), n = k.slice(i + 1); try { if (a === 'code') { if (v == null) delete store.edits[n]; else store.edits[n] = v; } else if (a === 'todo') { if (v == null) delete store.todo[n]; else store.todo[n] = +v || 0; } else if (SETS.includes(n)) { if (v == null) delete store[n]; else store[n] = JSON.parse(v); } } catch (e) { } }
+function putItem(k, v) { const i = k.indexOf(':'), a = k.slice(0, i), n = k.slice(i + 1); try { if (a === 'code') { if (v == null) delete store.edits[n]; else store.edits[n] = v; } else if (a === 'todo') { if (v == null) delete store.todo[n]; else store.todo[n] = +v || 0; } else if (a === 'time') { if (v == null) delete store.times[n]; else store.times[n] = JSON.parse(v); } else if (SETS.includes(n)) { if (v == null) delete store[n]; else store[n] = JSON.parse(v); } } catch (e) { } }
 /* first time on this browser: both sides are joined, and the account wins for the same item. Later: send what is new here, then take what is new there */
 async function sync(name) {
   try { SAVED = JSON.parse(localStorage.getItem('dsa-saved')) || SAVED; } catch (e) { } if (SAVED.u && SAVED.u !== name) { const now = flat(); for (const k in SAVED.m) if (now[k] != null && print(now[k]) === SAVED.m[k]) putItem(k, null); SAVED = { u: '', m: {} }; }
@@ -73,7 +73,7 @@ async function sync(name) {
     if (take) { putItem(k, v); hit++; } if (there === 'none') delete SAVED.m[k]; else SAVED.m[k] = there;
   }
   delete SAVED.p;
-  SAVED.u = name; keepSaved(); syncOn = true; save(); push(); if (!hit) return; if (where() === 'home') home(); else if (!page && !editing) { langs(); view(store.detail); open(L, 0, wi); } else nav();
+  SAVED.u = name; keepSaved(); syncOn = true; save(); push(); if (!hit) return; CLOCK.redraw(); if (where() === 'home') home(); else if (!page && !editing) { langs(); view(store.detail); open(L, 0, wi); } else nav();
 }
 addEventListener('pagehide', () => { const D = syncOn ? changed() : []; if (!D.length) return; SAVED.p = Object.fromEntries(D.map(([k, v]) => [k, v === null ? 'none' : print(v)])); keepSaved(); push(1); }); addEventListener('online', () => { if (syncOn) push(); else if (signed()) account(); });
 /* your account: sends what could not be sent before, then takes over what you did on other devices */
@@ -146,7 +146,7 @@ function open(l, push, k = 0) {
   const same = l === L && started && !document.body.classList.contains('home'); stop(); leave(); L = l; wi = Math.min(k, l.ways.length - 1); C = l.ways[wi]; started = true; tip = ''; store.last = l.id; save(); score = [0, 0]; verdict = '';
   if (push) { try { history.replaceState(null, '', '#' + l.id); } catch (e) { location.hash = l.id; } }
   if (!same || document.body.dataset.at !== where()) nav();
-  $('title').textContent = l.title; $('mine').setAttribute('aria-pressed', l === MINE);
+  $('title').textContent = l.title; CLOCK.moved(); $('mine').setAttribute('aria-pressed', l === MINE);
   todo(); idea(); { const part = (kind, k, t) => (kind === 'time' ? BIGO.TIME : BIGO.SPACE).some(y => y.k === k) ? `<button data-bo="${kind}" data-k="${k}" title="See what this means">${t}</button>` : `<span>${t}</span>`; $('big').innerHTML = C.time ? part('time', C.time, `Time ${bigT(C)}${C.per ? ' ' + C.per : ''}`) + part('space', C.space, `Space ${bigS(C)}`) : ''; }
   $('solved').hidden = l === MINE; mark(); $('lc').hidden = !l.lc; if (l.lc) $('lc').href = `https://leetcode.com/problems/${l.lc}/`; showEdit(false); ladder(same); compile().then(() => { $('reset').hidden = store.edits[ekey(lang())] == null; }); why();
 }
@@ -399,7 +399,7 @@ $('lc').addEventListener('click', () => { store.todo[L.id] = (store.todo[L.id] |
 $('trace').onclick = e => { const b = e.target.closest('[data-step]'); if (!b || asking) return; stop(); go(+b.dataset.step); }; $('view').onclick = e => { const b = e.target.closest('button'); if (b) view(b.dataset.v === 'detail' ? 1 : 0, 1); };
 $('menu').onclick = $('menu2').onclick = () => wide.matches ? side(true, 1) : drawer(true); $('shut').onclick = () => wide.matches ? side(false, 1) : drawer(false); $('shade').onclick = () => drawer(false); wide.onchange = () => drawer(false); addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); }); $('mem').addEventListener('scroll', wire, { passive: true });
 document.querySelectorAll('[data-i]').forEach(b => setIcon(b, b.dataset.i, b.textContent.trim())); $('find').oninput = () => nav();
-$('solved').onclick = () => { store.done = okId(L) ? store.done.filter(i => i !== L.id) : [...store.done, L.id]; save(); mark(); nav(); todo(); if (okId(L)) did('solved'); else { const d = store.days[today()]; if (d && d[L.id]) { d[L.id] &= ~4; if (!d[L.id]) delete d[L.id]; save(); } send({ kind: 'unsolved', lesson: L.id }); } };
+$('solved').onclick = () => { store.done = okId(L) ? store.done.filter(i => i !== L.id) : [...store.done, L.id]; save(); mark(); nav(); todo(); if (okId(L)) { did('solved'); CLOCK.solved(L.id); } else { const d = store.days[today()]; if (d && d[L.id]) { d[L.id] &= ~4; if (!d[L.id]) delete d[L.id]; save(); } send({ kind: 'unsolved', lesson: L.id }); } };
 $('mine').onclick = () => { drawer(false); open(MINE, 1); showEdit(true); $('ed').focus(); $('ed').select(); };
 $('edit').onclick = () => { stop(); $('err').hidden = true; if (!editing) { showEdit(true); $('ed').focus(); $('ed').setSelectionRange(0, 0); $('edw').scrollTop = 0; return; } delete store.draft; save(); DSA.js.stop(); showEdit(false); compile(); };
 const langs = () => { $('langs').innerHTML = Object.entries(LANG).map(([k, t]) => `<button data-g2="${k}" aria-pressed="${k === (store.lang || 'java')}">${t}</button>`).join(''); };
@@ -479,6 +479,10 @@ const hi = on => e => { const r = e.target.closest?.('.ref'); if (r) $('o' + r.d
 new ResizeObserver(wire).observe($('memin')); let cw = 0; new ResizeObserver(() => { const w = $('charts').clientWidth; if (w !== cw) { cw = w; charts(); } }).observe($('charts'));
 addEventListener('hashchange', () => { if (location.hash === '#start') return home(); const w = Object.keys(HASHES).find(k => HASHES[k] === location.hash); if (w) return page === w ? 0 : concept(w); const l = byId(location.hash.slice(1)); if (l && l !== L) open(l); });
 if (document.fonts) document.fonts.ready.then(wire);
+/* the stopwatch. Times that another tab saved are taken over, so one tab does not delete the times of the other */
+const PLACE = { bigo: 'Time and space complexity', hashing: 'Arrays, Map and Set', backend: 'Backend', system: 'System design', study: 'General study', 'my-code': 'My own code' }; new MutationObserver(() => CLOCK.moved()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { store.times = JSON.parse(e.newValue).times || {}; CLOCK.redraw(); } catch (x) { } });
+CLOCK.init({ store, save, where: () => page || (document.body.classList.contains('home') ? '' : L === MINE ? 'my-code' : L.id), name: id => PLACE[id] || LESSONS.find(l => l.id === id)?.title || id });
 view(store.detail); langs(); const d0 = store.draft; { const h = byId(location.hash.slice(1)), was = store.last; open(h || byId(store.last) || byId(ROAD[0].ids[0])); if (!h) { store.last = was; save(); const w = Object.keys(HASHES).find(k => HASHES[k] === location.hash); if (w) concept(w); else home(); } }
 if (d0 && d0[0] === ekey(lang()) && d0[1].trim() !== rows.map(r => r.t).join('\n').trim()) { showEdit(true); $('ed').value = d0[1]; typing(); }
 if (location.protocol.startsWith('http')) account();

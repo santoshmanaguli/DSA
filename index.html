@@ -1531,6 +1531,69 @@ body:not(.plain) #trace{display:none}
   .bench{height:clamp(490px,calc(100dvh/var(--z) - var(--used,314px)),1300px)}
 }
 @media(pointer:coarse){.seg button,.bar button,.langs button,.bcode .langs button,#view button,.tabs button,.kinds button,.exs button{min-height:42px}#big button{min-height:40px}#list .pr{min-height:44px!important}}
+/* ===== STOPWATCH ===== */
+#sw{position:relative;order:1;margin-left:auto;z-index:8;flex:none}
+#sw~.do{order:2;margin-left:0}
+.swpill{display:flex;background:var(--card);border:1px solid var(--line-strong);border-radius:10px;overflow:clip;position:relative}
+.swpill::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--done,0%);background:var(--pick);pointer-events:none}
+.swpill button{border:0;border-radius:0;background:none;min-height:38px}
+.swpill button:hover{background:var(--tint)}
+.swpill button:focus-visible{outline-offset:-3px}
+#swp{width:40px;padding:0;display:grid;place-items:center;color:var(--picktx);border-right:1px solid var(--line)}
+#swp .ic{width:17px;height:17px;display:block}
+#swf{font:600 15px var(--mono);padding:0 12px;min-width:76px;font-variant-numeric:tabular-nums}
+#sw.on .swpill{border-color:var(--pick);background:var(--pick-soft)}
+#sw.over .swpill{border-color:var(--warn);background:var(--warn-bg)}
+#sw.over .swpill::after,#sw.over .swbar i{background:var(--warn)}
+#swbox{position:absolute;right:0;top:calc(100% + 8px);width:350px;max-height:calc(100dvh/var(--z) - 110px);overflow:auto;background:var(--card);border:1px solid var(--line-strong);border-radius:16px;box-shadow:var(--shadow);padding:14px 18px 18px;font-size:14.5px;text-align:left}
+.swh{display:flex;align-items:center;gap:10px}
+#home h3,#swbox h3{line-height:1.3}
+#swbox h3{margin:0;font-size:16px;flex:1}
+#swx{border:0;background:none;padding:0;width:36px;min-height:36px;display:grid;place-items:center;margin-right:-8px;color:var(--soft)}
+#swt{font:700 46px/1.15 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:6px 0 8px}
+.swbar{height:5px;border-radius:9px;background:var(--line);overflow:hidden}
+.swbar i{display:block;height:100%;width:var(--done,0%);background:var(--pick);border-radius:9px}
+#swl{color:var(--soft);margin-top:6px}
+#swl:empty{display:none}
+.swr{display:flex;gap:8px;margin:14px 0}
+.swr button{flex:1;padding:0 8px;font-weight:600;white-space:nowrap}
+#swgo{background:var(--pick);color:var(--onpick);border-color:transparent}
+#swgo:hover{background:var(--pick-hover)}
+.swn{background:var(--tint);border-radius:10px;padding:8px 12px;margin:0 0 12px}
+.swn button{min-height:32px;padding:4px 10px;margin:4px 0 0;font-weight:600;display:block;text-align:left}
+#swbox form{display:flex;align-items:center;gap:8px;margin:10px 0}
+#swbox form label{flex:1;font-weight:600}
+#swbox input[type=number]{width:78px;font:500 15px var(--mono);color:inherit;background:var(--bg);border:1px solid var(--line-strong);border-radius:9px;min-height:38px;padding:0 8px}
+.swc{display:flex;gap:9px;align-items:center;min-height:32px;cursor:pointer}
+.swc input{width:18px;height:18px;accent-color:var(--pick);margin:0}
+#swbox h4{margin:14px 0 0;font-size:14.5px;border-top:1px solid var(--line);padding-top:14px}
+.swsub{color:var(--soft)}
+#swbox ul{list-style:none;margin:6px 0 0;padding:0;max-height:148px;overflow:auto}
+#swbox li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+#swbox li b{font-family:var(--mono);min-width:62px}
+#swbox li span{color:var(--soft);flex:1}
+#swbox li button{border:0;background:none;padding:0;width:36px;min-height:36px;display:grid;place-items:center;color:var(--soft)}
+.swsum{color:var(--soft);margin-top:12px}
+.swsum a{color:var(--picktx);font-weight:600}
+.top2 #sw{float:right;margin-right:10px}
+@media(min-width:1181px){
+  .top2{position:relative;z-index:8}
+  .home:not(.noside) .top2{display:block;height:0}
+  .home:not(.noside) .top2>.theme,.home:not(.noside) .top2>#menu2{display:none}
+  .home:not(.noside) .top2 #sw{position:absolute;right:0;top:20px;margin:0}
+  .home:not(.noside) #home>h2:first-child{padding-right:190px}
+}
+@media(max-width:860px){
+  .head h2{flex:1 1 calc(100% - 150px)}
+  .head #sw{order:0}
+  #sw~.do{order:-1;margin-left:auto}
+  #swbox{position:fixed;left:14px;right:14px;top:64px;width:auto;max-width:420px;margin-left:auto;max-height:calc(100dvh - 78px)}
+}
+@media(min-width:561px) and (max-width:1000px) and (max-height:500px){.head h2{flex:1 1 0}#sw~.do{order:1;margin-left:0}}
+@media(min-width:1181px){.head{flex-wrap:nowrap}.head #menu,.head .do,.head .big{flex:none}.head .do a,#solved{white-space:nowrap}}
+@container main (max-width:1000px){.head h2{font-size:23px}.head{column-gap:12px}}
+@media(max-width:374px){#swf{min-width:66px;padding:0 8px;font-size:14px}.top2 #sw{margin-right:8px}}
+@media(pointer:coarse){.swpill button,#swbox button,#swbox input[type=number]{min-height:42px}.swc{min-height:42px}#swx,#swbox li button{width:42px}}
 </style>
 </head>
 <body>
@@ -1593,6 +1656,7 @@ body:not(.plain) #trace{display:none}
 <script src="plain.js"></script>
 <script src="icons.js"></script>
 <script src="system.js"></script>
+<script src="clock.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
