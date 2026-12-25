@@ -152,7 +152,7 @@ function open(l, push, k = 0) {
 }
 let started = false;
 function ladder(same) {
-  $('steps').hidden = L === MINE; if (L === MINE) { $('note').textContent = 'Paste an answer from LeetCode in Java, JavaScript, TypeScript or C#. It runs while you type, and the memory view follows your cursor.'; return; }
+  $('steps').hidden = L === MINE; $('ask').innerHTML = L === MINE ? '' : `<b>Question:</b> ${esc(ASK[L.id] || '')}`; room(); if (L === MINE) { $('note').textContent = 'Paste an answer from LeetCode in Java, JavaScript, TypeScript or C#. It runs while you type, and the memory view follows your cursor.'; return; }
   if (!same) $('steps').innerHTML = L.ways.map((w, i) => `<button data-w="${i}"><b>${i + 1}. ${esc(w.name)}</b><span>${bigT(w)}${i === L.best ? ', best' : ''}</span></button>`).join('');
   [...$('steps').children].forEach((b, i) => b.setAttribute('aria-pressed', i === wi)); const on = $('steps').children[wi]; $('steps').scrollLeft = on.offsetLeft - $('steps').offsetLeft - 60;
   $('note').textContent = C.note || L.idea;
@@ -276,6 +276,34 @@ function patch(el, list) {
   for (let i = 0; i < Math.min(n, old.length); i++) if (old[i] !== list[i]) el.children[i].outerHTML = list[i];
   if (n > old.length) el.insertAdjacentHTML('beforeend', list.slice(old.length).join(''));
 }
+/* the workbench takes the height that the lines above it leave free */
+function room() { requestAnimationFrame(() => { const b = $('bench'), z = scale($('memin')) || 1, t = (b.getBoundingClientRect().top + scrollY) / z; if (t > 0) document.documentElement.style.setProperty('--used', Math.round(t + document.querySelector('.ctl').offsetHeight + 4) + 'px'); }); }
+addEventListener('resize', room); document.fonts?.ready.then(room);
+/* a dry run: each column is one round of changes in the running call, oldest on the left. The step number on top jumps there */
+let memTop = 0;
+function trace(n) {
+  const box = $('trace'); if (!plain()) { box.innerHTML = ''; return; }
+  /* after the call is finished, its table stays */ let e = n; if (R.steps[n].frames.length < 2) for (let i = n; i > 0 && n - i < 200; i--) if (R.steps[i].frames.length > 1) { e = i; while (e > 0 && R.steps[e].frames.length > 2) e--; break; }
+  const at = n, st = R.steps[n = e], d = st.frames.length - 1, f = st.frames[d], C = [], names = new Set(); if (!f) { box.innerHTML = ''; return; }
+  let a = n; while (a > 0 && n - a < 4000 && !(R.steps[a].kind === 'call' && R.steps[a].frames.length === d + 1) && R.steps[a - 1].frames.length > d) a--;
+  for (let i = a; i <= n; i++) { const s = R.steps[i], g = s.frames[d]; if (s.frames.length !== d + 1 || s.kind === 'call') continue; const w = (s.wrote || []).filter(x => x.startsWith(d + ':')).map(x => x.slice(x.indexOf(':') + 1)).filter(x => { const v = g.vars.find(q => q.n === x); return v && v.v.k !== 'ref' && v.v.k !== 'unset' && v.v.s !== 'undefined'; }); if (!w.length) continue; let c = C[C.length - 1]; if (!c || w.some(x => c.ch.has(x))) C.push(c = { s: i, ch: new Set() }); w.forEach(x => { c.ch.add(x); names.add(x); }); c.s = i; c.v = Object.fromEntries(g.vars.map(q => [q.n, q.v])); }
+  const again = st.frames.filter(q => q.name === f.name).length > 1 || !names.size; if (again && d > 0) { const K = calls(at); if (K.length > 1) return show(at, box, 'Calls so far', 'each call and what it gave back. Press a step number to go back there', ['Call', 'Answer'], K.slice(-60), (c, k) => k === 'Call' ? c.t : c.r ?? '…', (c, k) => k === 'Call' ? c.open : c.r != null, K.findLastIndex(c => c.now)); }
+  const N = [...names].slice(0, 7), V = C.slice(-60), sh = v => { if (!v || v.k === 'unset') return ''; const t = PLAIN.lit(v, {}, 1); return v.k === 'ref' ? '…' : t.length > 14 ? t.slice(0, 12) + '…' : t; };
+  show(at, box, 'Values so far', 'like a dry run on paper. Press a step number to go back there', N, V, (c, k) => sh(c.v[k]), (c, k) => c.ch.has(k), V.length - 1);
+}
+/* every call of your own functions until step n, with its arguments and its answer */
+function calls(n) {
+  const K = [], open = []; for (let i = Math.max(0, n - 6000); i <= n; i++) { const s = R.steps[i], d = s.frames.length - 1, f = s.frames[d]; if (d < 1 || f.name.startsWith('new ')) continue;
+    if (s.kind === 'call') { const A = PLAIN.all(s), a = f.vars.filter(v => { const o = v.v.k === 'ref' && A[v.v.id]; return !o || o.kind === 'obj'; }).slice(0, 3).map(v => PLAIN.lit(v.v, A, 1)); K.push(open[d] = { s: i, t: `${f.name}(${a.join(', ')})`, d }); open.length = d + 1; }
+    else if (s.kind === 'ret' && open[d]) { const A = PLAIN.all(s); open[d].r = f.ret ? PLAIN.lit(f.ret, A, 1) : 'done'; } }
+  const d = R.steps[n].frames.length - 1; K.forEach(c => { c.open = open[c.d] === c && c.d <= d; c.now = open[d] === c; }); return K;
+}
+function show(n, box, title, hint, N, V, val, bold, now) {
+  box.innerHTML = `<h3>${title}<span>${N.length ? hint : ''}</span></h3>` + (N.length ? `<div class="tt" tabindex="0"><table><thead><tr><th scope="col">Step</th>${V.map((c, i) => `<td class="${i === now ? 'z' : ''}"><button data-step="${c.s}" aria-label="Go to step ${c.s + 1}">${c.s + 1}</button></td>`).join('')}</tr></thead><tbody>${N.map(k => `<tr><th scope="row">${esc(k)}</th>${V.map((c, i) => `<td class="${bold(c, k) ? 'c' : ''}${i === now ? ' z' : ''}">${esc(val(c, k))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p>Press Next. When a number or a text changes, it is written down here, so you can read the whole run from left to right.</p>');
+  const t = box.querySelector('.tt'); if (t) { const z = t.querySelector('thead .z'); t.scrollLeft = z ? z.offsetLeft - t.clientWidth + z.offsetWidth + 60 : t.scrollWidth; }
+  /* the lists above keep the tallest height so far, so the table does not jump */
+  const m = $('mem'); if (!n) memTop = 0; memTop = Math.max(memTop, $('memin').offsetHeight); m.style.minHeight = Math.min(memTop, $('stage').offsetHeight * .5) + 'px';
+}
 /* pointers slide from their old place to the new one, and a new call drops in. Only transform and opacity move, so it stays fast */
 const calm = matchMedia('(prefers-reduced-motion:reduce)'), marks = () => { const m = {}; for (const e of $('heap').querySelectorAll('[data-p]')) { const b = e.getBoundingClientRect(), k = e.closest('.ob')?.id || 'draw'; for (const n of e.dataset.p.split(' ')) m[k + ' ' + n] = b; } return m; };
 let deep = 0;
@@ -285,7 +313,7 @@ function slide(old, depth) {
   if (depth !== deep) { const f = $('stack').querySelector('.fr.cur'); if (f) f.animate([{ opacity: .2, transform: `translateY(${depth > deep ? -10 : 10}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: ease }); }
   $('now').animate([{ opacity: .35 }, { opacity: 1 }], ms * .8);
 }
-function go(n, quiet) {
+function go(n, quiet) { n = Math.max(0, Math.min(n, R.steps.length - 1));
   const st = R.steps[S = Math.max(0, Math.min(R.steps.length - 1, n))]; if (!st) return; asking = false;
   const top = Math.max(1, ...Object.values(st.hit)), wait = new Set(st.frames.slice(0, -1).map(f => f.line));
   let at = rows.findIndex(r => r.l.includes(st.line)); if (at < 0) rows.forEach((r, i) => { if (r.l.length && Math.min(...r.l) <= st.line) at = i; });
@@ -300,7 +328,7 @@ function go(n, quiet) {
   $('seek').value = S; $('seek').style.setProperty('--p', S / Math.max(1, R.steps.length - 1) * 100 + '%'); $('seek').setAttribute('aria-valuetext', `Step ${S + 1} of ${R.steps.length}`); $('pos').textContent = `${S + 1} / ${R.steps.length}`; $('prev').disabled = $('first').disabled = !S; $('next').disabled = $('last').disabled = $('over').disabled = S === R.steps.length - 1;
   /* everything is written. Only now read positions, so the browser lays the page out once */
   const e = quiet ? null : K[at - (inEd ? off : 0)]; if (e) { const c = inEd ? $('edw') : $('code'); if (e.offsetTop < c.scrollTop + 30 || e.offsetTop > c.scrollTop + c.clientHeight - 60) c.scrollTop = e.offsetTop - c.clientHeight / 2; }
-  $('now').scrollTop = 0; see(); wire(); if (moves) slide(old, st.frames.length); deep = st.frames.length;
+  trace(n); $('now').scrollTop = 0; see(); wire(); if (moves) slide(old, st.frames.length); deep = st.frames.length;
 }
 /* keep the object that this step touched in view */
 function see() { const m = $('mem'); if (m.scrollHeight <= m.clientHeight + 2) return; const t = m.querySelector('#heap .w, #heap .r')?.closest('.ob'); if (!t) return; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(), z = scale(m); if (a.top < b.top || a.bottom > b.bottom) m.scrollTop += a.height > b.height ? (a.top - b.top) / z - 8 : a.top < b.top ? (a.top - b.top) / z - 12 : (a.bottom - b.bottom) / z + 12; }
@@ -368,7 +396,7 @@ function why() {
 /* ---- events ---- */
 addEventListener('click', e => { const b = e.target.closest('button'), r = e.target.closest('.ref'); if (r) { const t = $('o' + r.dataset.r); if (t) { t.scrollIntoView({ block: 'nearest' }); t.classList.add('hi'); setTimeout(() => t.classList.remove('hi'), 900); } } if (!b) return; if (b.dataset.sec) { const k = b.dataset.sec; drawer(false); if (k === 'home') home(1); else if (k === 'dsa') goDsa(); else concept(k, 1); return; } if (b.dataset.st) { drawer(false); concept(page, 0, b.dataset.st); $('home').querySelector('.stop')?.scrollIntoView(); return; } if (b.dataset.idea) { if (b.dataset.from && !store[b.dataset.from]) { store[b.dataset.from] = 1; save(); } drawer(false); concept(b.dataset.idea, 1); return; } if (b.dataset.bo) { drawer(false); concept('bigo', 1, { kind: b.dataset.bo, k: b.dataset.k }); return; } if (b.dataset.do) { const k = b.dataset.do, w = k === 'a' ? 0 : bestI(); if (k === 'a' || k === 'b') { open(L, 0, w); play(); } if (k === 'c') writeIt(); if (k === 'd') $('lc').click(); if (k === 'e') $('solved').click(); return; } if (b.dataset.l) { drawer(false); if (b.closest('#home, #todo')) scrollTo(0, 0); if (b.closest('#list') && scrollY > 200) scrollTo(0, 0); open(byId(b.dataset.l), 1); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.c || b.dataset.g) nav(b.getAttribute('aria-expanded') === 'true' ? -1 : b.dataset.c || +b.dataset.g); if (b.dataset.m) { store.mode = b.dataset.m; save(); nav(); } if (b.dataset.w) { open(L, 0, +b.dataset.w); if (b.closest('#why')) $('work').scrollIntoView(); } if (b.dataset.g2) { keep(); const k = b.dataset.g2, was = editing && $('ed').value.trim() === '', at = native || store.edits[ekey(k)] != null ? undefined : S; store.lang = k; save(); langs(); $('err').hidden = true; showEdit(false); compile(at).then(() => { $('reset').hidden = store.edits[ekey(k)] == null; if (was) $('edit').click(); }); } if (b.dataset.a) { const n = R.steps[S + 1], ok = String(n.cond) === b.dataset.a; score[1]++; if (ok) score[0]++; verdict = ok ? 'Correct.' : `Not this time. It is ${n.cond}.`; go(S + 1); $('next').focus({ preventScroll: true }); } });
 $('lc').addEventListener('click', () => { store.todo[L.id] = (store.todo[L.id] || 0) | 8; save(); todo(); });
-$('view').onclick = e => { const b = e.target.closest('button'); if (b) view(b.dataset.v === 'detail' ? 1 : 0, 1); };
+$('trace').onclick = e => { const b = e.target.closest('[data-step]'); if (!b || asking) return; stop(); go(+b.dataset.step); }; $('view').onclick = e => { const b = e.target.closest('button'); if (b) view(b.dataset.v === 'detail' ? 1 : 0, 1); };
 $('menu').onclick = $('menu2').onclick = () => wide.matches ? side(true, 1) : drawer(true); $('shut').onclick = () => wide.matches ? side(false, 1) : drawer(false); $('shade').onclick = () => drawer(false); wide.onchange = () => drawer(false); addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); }); $('mem').addEventListener('scroll', wire, { passive: true });
 document.querySelectorAll('[data-i]').forEach(b => setIcon(b, b.dataset.i, b.textContent.trim())); $('find').oninput = () => nav();
 $('solved').onclick = () => { store.done = okId(L) ? store.done.filter(i => i !== L.id) : [...store.done, L.id]; save(); mark(); nav(); todo(); if (okId(L)) did('solved'); else { const d = store.days[today()]; if (d && d[L.id]) { d[L.id] &= ~4; if (!d[L.id]) delete d[L.id]; save(); } send({ kind: 'unsolved', lesson: L.id }); } };

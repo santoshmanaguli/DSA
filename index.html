@@ -44,7 +44,7 @@ main{padding:0 26px}.band{max-width:1560px;margin-inline:auto}
 #note{margin:9px 0 13px;color:var(--soft);max-width:100ch}
 
 /* workbench: code, what happened, memory. All on one screen */
-.bench{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,12fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;height:clamp(490px,calc(100dvh/var(--z) - 314px),1000px)}
+.bench{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,12fr);grid-template-rows:minmax(0,1fr) auto;gap:12px;height:clamp(490px,calc(100dvh/var(--z) - var(--used,314px)),1000px)}
 .codebox,.stage,.now,#side{contain:layout paint style}.read2{content-visibility:auto;contain-intrinsic-size:auto 600px}
 .codebox{background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}.bar button{min-height:36px;padding:0 11px}.langs{display:flex;margin-right:auto}.langs button{border:0;background:none;color:var(--soft);border-radius:7px;padding:0 8px}.langs [aria-pressed=true]{background:var(--tint);color:var(--ink);font-weight:600}#run{background:var(--pick);color:var(--onpick);border-color:transparent;font-weight:600}
@@ -182,9 +182,14 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 /* a phone on its side: code and data next to each other, and all controls in one row */
 @media(min-width:561px) and (max-width:1000px) and (max-height:500px){
 .head{flex-wrap:nowrap;padding:8px 0}.head h2{flex-basis:auto;order:-1;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#menu{order:-2}.do{order:1}.big{display:none}#note{display:none}.steps{margin-bottom:8px}.steps button{padding:4px 12px}
-.bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;height:auto}.stage{grid-row:1/3;grid-column:2;max-height:calc(100dvh - 76px)}#mem{overflow:auto}#code,.editing #code{max-height:calc(100dvh - 226px);min-height:110px}#edw{height:calc(100dvh - 226px);min-height:130px}.now,.plain .now{height:86px;padding:8px 12px}.plain .now .first,.plain .now p{font-size:15px}.mem{grid-template-columns:minmax(0,1fr);gap:12px;padding:10px}#stk{position:static}.under{padding:6px 12px}.key,.topb .read{display:none}.topb{padding:6px 10px}#view{flex:1}#view button{flex:1}
+.bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;height:auto}.stage{grid-row:1/3;grid-column:2;max-height:calc(100dvh - 76px)}#mem{overflow:auto}#code,.editing #code{max-height:calc(100dvh - 226px);min-height:110px}#edw{height:calc(100dvh - 226px);min-height:130px}.now,.plain .now{height:86px;padding:8px 12px}.plain .now .first,.plain .now p{font-size:15px}.mem{grid-template-columns:minmax(0,1fr);gap:12px;padding:10px}#stk{position:static}.under{padding:6px 12px}.key,.topb .read,#trace,#ask{display:none!important}.topb{padding:6px 10px}#view{flex:1}#view button{flex:1}
 .ctl{flex-wrap:nowrap;padding:6px 14px max(6px,env(safe-area-inset-bottom))}#seek,.ck,#pos{order:0}#seek{flex:1 1 60px}#next,#play{flex:none}.ctl button{min-height:42px}
 .stop .bgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stop .bcode{order:0}.stop .bctl{flex-wrap:nowrap;padding-block:6px}.stop .bctl .hpos{order:0;flex:none;margin-left:auto}.stop .bctl button{min-height:42px}}
+/* the question, and the table of values */
+.rowx .steps{margin-bottom:8px}#note:empty{display:none}@media(pointer:coarse){.tt button{min-height:40px!important}}
+#ask{margin:0 0 12px;font-size:17px;max-width:none}#ask:empty{display:none}
+#trace{border-top:1px solid var(--line);padding:12px 18px;flex:1 1 auto;min-height:100px;overflow:auto}#trace h3{margin:0 0 8px;font-size:15px}#trace h3 span{font-weight:400;color:var(--soft);margin-left:6px}#trace p{color:var(--soft);max-width:60ch}body:not(.plain) #trace{display:none}.plain #mem{flex:0 1 auto}
+.tt{overflow-x:auto;scrollbar-width:thin;border:1px solid var(--line);border-radius:10px;width:fit-content;max-width:100%}.tt table{border-collapse:separate;border-spacing:0;font:500 14.5px var(--mono)}.tt th,.tt td{padding:6px 12px;text-align:center;white-space:nowrap;border-left:1px solid var(--line);min-width:46px}.tt tr>:first-child{position:sticky;left:0;background:var(--stage);border-left:0;text-align:left;font-weight:600;z-index:1}.tt tr+tr>*,.tt tbody tr>*{border-top:1px solid var(--line)}.tt td{color:var(--dim)}.tt td.c{color:var(--ink);font-weight:700}.tt .z{background:var(--nowbg)}.tt thead td{padding:0;border-top:0}.tt button{border:0;border-radius:0;background:none;min-height:32px;width:100%;padding:0 10px;font:500 13.5px var(--mono);color:var(--dim)}.tt button:hover{background:var(--tint);color:var(--ink)}
 /* computers: every page uses the full width. The rules look at the room that is really there, so they also fit with the side panel hidden */
 @media(min-width:1181px){main{container:main/inline-size}#home,.big0 #home,.noside #home{max-width:1760px;margin-inline:auto;padding:26px 0 50px}.band{max-width:1760px}.noside #home{padding-top:10px}#home h2{font-size:36px}#home .lead{max-width:none;margin:8px 0 18px;font-size:17px}#home h3{margin:28px 0 10px}#home .hhead p,.lab2>p{max-width:110ch}}
 @container main (min-width:900px){
@@ -192,10 +197,11 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 .hside{border:1px solid var(--line);border-radius:16px;padding:18px 22px}#home .hside h3{margin:0 0 12px}.hside .how{gap:12px;padding-left:20px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px}.two>div{min-width:0}.nextup{margin-top:28px}.hgrid .nextup{margin-top:0}
 .path{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(7,auto);column-gap:34px}.path li{border-top:1px solid var(--line)}.path button{padding:7px 10px;height:100%}#home:has(.path){padding:22px 0 20px}.noside #home:has(.path){padding-top:8px}.home #home:has(.path) h3{margin:20px 0 8px}#home .hside h3{margin:0 0 12px!important}}
+@container main (min-width:900px){.rowx{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;justify-content:space-between}.rowx .steps{flex:0 1 auto;margin-bottom:-2px}#todo{margin:0;flex:0 1 auto}.head{padding-bottom:6px}.plain .now{height:112px}#note{max-width:none}.plain .under{display:flex;flex-wrap:wrap;gap:4px 30px;justify-content:space-between;align-items:end}.plain .under .out{flex:1;min-width:0;max-height:76px}}
 @container main (min-width:1300px){.two:has(.qs){grid-template-columns:minmax(0,1fr) minmax(0,3fr)}.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:44px}.path{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,auto)}
 .lgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lin{grid-template-columns:1fr 1fr;gap:10px}
 .bo:has(>.dbl){display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:repeat(7,auto) 1fr;column-gap:26px}.bo:has(>.dbl)>*{grid-column:1;min-width:0}.bo:has(>.dbl)>.dbl{grid-column:2;grid-row:1/9;margin:0;padding-left:26px;border-left:1px solid var(--line);align-content:start;gap:16px;max-width:none}.bo .facts{grid-template-columns:minmax(0,1fr);margin:0}.bo .iq p{padding-left:16px}}
-@media(min-width:2100px){.band,#home,.big0 #home,.noside #home{max-width:1960px}.bench{height:clamp(490px,calc(100dvh/var(--z) - 314px),1300px)}}
+@media(min-width:2100px){.band,#home,.big0 #home,.noside #home{max-width:1960px}.bench{height:clamp(490px,calc(100dvh/var(--z) - var(--used,314px)),1300px)}}
 </style>
 </head>
 <body>
@@ -214,8 +220,10 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 <section class="band" id="home" aria-label="Start here"></section>
 <section class="band" id="work">
   <div class="head"><button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="side" data-i="menu">Menu</button><h2 id="title"></h2><div class="big" id="big"></div><div class="do"><a id="lc" rel="noopener" target="_blank" data-i="out">LeetCode</a><button id="solved"></button></div></div>
-  <div class="steps" id="steps" role="group" aria-label="Solutions, slowest first"></div><p id="note"></p>
-  <ol id="todo" aria-label="What to do on this problem"></ol>
+  <p id="ask"></p>
+  <div class="rowx"><div class="steps" id="steps" role="group" aria-label="Solutions, slowest first"></div>
+  <ol id="todo" aria-label="What to do on this problem"></ol></div>
+  <p id="note"></p>
   <div class="bench" id="bench">
     <div class="codebox">
       <div class="bar"><div class="langs" id="langs" role="group" aria-label="Language"></div><button id="run" hidden>Done</button><button id="edit">Edit</button><button id="reset" data-i="reset" hidden>Reset</button><button id="copy" data-i="copy" aria-label="Copy the code" title="Copy the code"></button></div>
@@ -228,6 +236,7 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
     <div class="now" id="now" aria-live="polite" tabindex="0"></div>
     <div class="stage" id="stage"><div class="topb"><div class="read" id="read"></div><div id="view" role="group" aria-label="How much to show"><button data-v="simple">Simple</button><button data-v="detail">Memory details</button></div></div>
       <div id="mem" tabindex="0" aria-label="Memory"><div class="mem" id="memin"><svg id="wires" aria-hidden="true"></svg><div id="stk"><h3 id="h1s"></h3><div id="stack"></div></div><div><h3 id="h1h"></h3><div id="heap"></div></div></div></div>
+      <div id="trace"></div>
       <div class="under"><div class="out" id="out"></div><p id="memo"></p><div class="key"><span><i style="background:var(--read)"></i>read now</span><span><i style="background:var(--now)"></i><span id="kw">written now</span></span><span class="gk"><i style="border:1.5px dashed var(--dim)"></i>garbage, nothing points to it</span></div></div>
     </div>
   </div>
@@ -243,6 +252,7 @@ main{padding:0 14px}.head{padding-top:10px;gap:6px 8px}#menu,#solved{padding:0 1
 </main>
 <script src="engine.js"></script>
 <script src="lessons.js"></script>
+<script src="questions.js"></script>
 <script src="roadmap.js"></script>
 <script src="ways.js"></script>
 <script src="translate.js"></script>
